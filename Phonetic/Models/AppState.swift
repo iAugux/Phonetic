@@ -42,6 +42,7 @@ final class AppState: ObservableObject {
     private var completionTask: Task<Void, Never>?
     private var isRequestingAccess = false
     private var isRoutingExternalAction = false
+    private var hasContactOperationPresentation = false
     private let contactProvider: @MainActor () -> any ContactProcessingService
     private let isContactOperationInFlight: @MainActor () -> Bool
     private let requestAccess: @MainActor () async -> Bool
@@ -77,6 +78,21 @@ final class AppState: ObservableObject {
         self.dismissPresentedModals = dismissPresentedModals
     }
 
+    // Reserve the editor/restore presentation synchronously, before its Task starts.
+    func beginContactOperationPresentation() -> Bool {
+        guard !isRoutingExternalAction, !hasContactOperationPresentation else { return false }
+        hasContactOperationPresentation = true
+        return true
+    }
+
+    func endContactOperationPresentation() {
+        hasContactOperationPresentation = false
+    }
+
+    private var isOtherContactOperationInFlight: Bool {
+        hasContactOperationPresentation || isContactOperationInFlight()
+    }
+
     func setup() {
         if !UserDefaults.standard.bool(forKey: displayedWalthroughKey) {
             showWalkthrough = true
@@ -99,7 +115,7 @@ final class AppState: ObservableObject {
             guard let self else { return }
             let granted = await self.requestAccess()
             self.isRequestingAccess = false
-            guard granted, !self.isContactOperationInFlight() else { return }
+            guard granted, !self.isOtherContactOperationInFlight else { return }
             guard !self.isProcessing else {
                 if self.canAbortProcessing {
                     self.showAbortAlert = true
@@ -135,7 +151,7 @@ final class AppState: ObservableObject {
             guard let self else { return }
             let granted = await self.requestAccess()
             self.isRequestingAccess = false
-            guard granted, !self.isContactOperationInFlight() else { return }
+            guard granted, !self.isOtherContactOperationInFlight else { return }
             guard !self.isProcessing else {
                 if self.canAbortProcessing {
                     self.showAbortAlert = true
@@ -150,7 +166,7 @@ final class AppState: ObservableObject {
 
     func performClean() {
         guard !isProcessing, !isRequestingAccess, !isRoutingExternalAction,
-              !isContactOperationInFlight() else { return }
+              !isOtherContactOperationInFlight else { return }
 
         percentage = 0
         statusText = String(localized: "Processing…")
@@ -194,13 +210,13 @@ final class AppState: ObservableObject {
         // External requests are start commands, not taps on the in-app Stop button.
         // Reserve the route before dismissal, including while permission is pending.
         guard !isRoutingExternalAction, !isRequestingAccess, !isProcessing,
-              !isContactOperationInFlight() else { return true }
+              !isOtherContactOperationInFlight else { return true }
         // Keep an existing destructive confirmation stable on repeated rollback requests.
         guard action != "rollback" || !showCleanAlert else { return true }
         isRoutingExternalAction = true
         dismissModals {
             self.isRoutingExternalAction = false
-            guard !self.isContactOperationInFlight() else { return }
+            guard !self.isOtherContactOperationInFlight else { return }
             performAction()
             completion?()
         }
