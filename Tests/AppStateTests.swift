@@ -310,6 +310,27 @@ struct AppStateTests {
         #expect(!state.isProcessing && !state.showAbortAlert)
     }
 
+    @Test("Pending editor or restore presentation blocks external routing before the engine starts")
+    static func reservedContactPresentation() async throws {
+        let engine = ProcessingService()
+        var dismissals = 0
+        var accessRequests = 0
+        let state = AppState(contactProvider: { engine }, isContactOperationInFlight: { false },
+                             requestAccess: { accessRequests += 1; return false },
+                             announce: { _ in }, waitForCompletion: {},
+                             dismissPresentedModals: { dismissals += 1; $0() })
+        let url = try #require(URL(string: "phonetic://execute"))
+        #expect(state.beginContactOperationPresentation())
+        #expect(!state.beginContactOperationPresentation())
+        state.showSettings = true
+        #expect(state.handleOpenURL(url))
+        #expect(state.showSettings && dismissals == 0 && accessRequests == 0)
+        state.endContactOperationPresentation()
+        #expect(state.handleOpenURL(url))
+        try await waitUntil { accessRequests == 1 }
+        #expect(!state.showSettings && dismissals == 1)
+    }
+
     @Test("External rollback preserves an existing confirmation and allows a new request after cancellation")
     static func repeatedRollback() async throws {
         let engine = ProcessingService()

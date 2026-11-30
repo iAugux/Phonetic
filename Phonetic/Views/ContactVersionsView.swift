@@ -342,10 +342,11 @@ private struct ContactRestoreView: View {
         guard let preview, !isRestoring else { return }
         let selectedFields = selected
         let selectedCount = preview.entries.filter { selectedFields.contains($0.id) && $0.current != nil }.count
-        guard selectedCount > 0 else { return }
+        guard selectedCount > 0, AppState.shared.beginContactOperationPresentation() else { return }
         isRestoring = true
         progress = 0
         Task {
+            defer { AppState.shared.endContactOperationPresentation() }
             let (outcome, skipped) = await PhoneticContacts.shared.restoreVersion(preview, selected: selectedFields) { checked, total in
                 progress = Double(checked) / Double(max(total, 1))
             }
