@@ -76,6 +76,7 @@
 				B180006A2C1AA54900511E3A /* Sources */,
 				B180006B2C1AA54900511E3A /* Frameworks */,
 				B180006C2C1AA54900511E3A /* Resources */,
+				B18001212C1AA80000511E3A /* Copy Screenshot Fixture Avatars */,
 			);
 			buildRules = (
 			);
@@ -156,6 +157,24 @@
 		};
 		FB0000000000000000000007 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		B18001212C1AA80000511E3A /* Copy Screenshot Fixture Avatars */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Copy Screenshot Fixture Avatars";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"$CONFIGURATION\" = \"Debug\" ] && [ \"$PLATFORM_NAME\" = \"iphonesimulator\" ]; then\n  mkdir -p \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n  cp \"$SRCROOT/ScreenshotFixtures/AppStoreFixtures/Avatars/\"*.jpg \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		B180006A2C1AA54900511E3A /* Sources */ = {

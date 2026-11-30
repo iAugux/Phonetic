@@ -40,6 +40,9 @@ final class AppState: ObservableObject {
     @Published var showAdditionalSettings: Bool = false
 
     private var completionTask: Task<Void, Never>?
+#if DEBUG && targetEnvironment(simulator)
+    private var didStartScreenshotFixtureSetup = false
+#endif
     private let contactProvider: @MainActor () -> any ContactProcessingService
     private let requestAccess: @MainActor () async -> Bool
     private let announce: @MainActor (String) -> Void
@@ -73,6 +76,24 @@ final class AppState: ObservableObject {
     }
 
     func setup() {
+#if DEBUG && targetEnvironment(simulator)
+        if AppStoreScreenshotFixtures.isEnabled {
+            showWalkthrough = false
+            AppStoreScreenshotFixtures.prepareSettings()
+            guard !didStartScreenshotFixtureSetup else { return }
+            didStartScreenshotFixtureSetup = true
+            Task { [weak self] in
+                guard let self else { return }
+                guard await self.requestAccess() else { return }
+                do {
+                    try AppStoreScreenshotFixtures.seedContacts(in: AppDelegate.shared.contactStore)
+                } catch {
+                    print("Screenshot contact fixture seeding failed: \(error.localizedDescription)")
+                }
+            }
+            return
+        }
+#endif
         if !UserDefaults.standard.bool(forKey: displayedWalthroughKey) {
             showWalkthrough = true
         } else {

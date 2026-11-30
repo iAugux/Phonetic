@@ -342,9 +342,19 @@ final class PhoneticContacts: @unchecked Sendable {
             fetched.append(contact)
         }
         try Task.checkCancellation()
-        // Resolve names once, before sorting, and transfer only the immutable contacts to the UI.
-        return fetched.map { (contact: $0, name: $0.whitelistDisplayName) }
-            .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+        // Prefer phonetic names so Chinese contacts sort by pinyin instead of Han character collation.
+        return fetched.map { (contact: $0, sortName: $0.whitelistSortName, displayName: $0.whitelistDisplayName, identifier: $0.identifier) }
+            .sorted { lhs, rhs in
+                let sortOrder = lhs.sortName.localizedCompare(rhs.sortName)
+                if sortOrder != .orderedSame {
+                    return sortOrder == .orderedAscending
+                }
+                let displayOrder = lhs.displayName.localizedCompare(rhs.displayName)
+                if displayOrder != .orderedSame {
+                    return displayOrder == .orderedAscending
+                }
+                return lhs.identifier < rhs.identifier
+            }
             .map { $0.contact }
     }
 
