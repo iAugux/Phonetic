@@ -210,6 +210,8 @@ struct AppStateTests {
         #expect(state.showChooseQuickSearchAlert && state.showCleanAlert && state.showAbortAlert)
         #expect(engine.starts == 0 && !state.isProcessing)
         #expect(try !state.handleOpenURL(#require(URL(string: "https://activity"))))
+        #expect(try !state.handleOpenURL(#require(URL(string: "https://execute"))))
+        #expect(try !state.handleOpenURL(#require(URL(string: "other://rollback"))))
         #expect(try !state.handleOpenURL(#require(URL(string: "phonetic://unknown"))))
     }
 
@@ -253,6 +255,34 @@ struct AppStateTests {
         try await waitUntil { accessRequests == 1 }
         #expect(navigationCompleted == !shortcut)
         #expect(engine.starts == 0 && !state.isProcessing && !state.showCleanAlert)
+    }
+
+    @Test("Repeated external execute requests do not start another operation or show a stop alert")
+    static func repeatedExternalExecute() async throws {
+        let engine = ProcessingService(), delay = CompletionDelay()
+        var accessRequests = 0
+        var dismissals = 0
+        var pendingDismissal: (@MainActor () -> Void)?
+        let state = AppState(contactProvider: { engine }, requestAccess: { accessRequests += 1; return true },
+                             announce: { _ in }, waitForCompletion: { await delay.wait() },
+                             dismissPresentedModals: { dismissals += 1; pendingDismissal = $0 })
+        defer { engine.finish(aborted: true); delay.release() }
+        let url = try #require(URL(string: "phonetic://execute"))
+        #expect(state.handleOpenURL(url))
+        #expect(state.handleOpenURL(url))
+        #expect(dismissals == 1)
+        let dismiss = try #require(pendingDismissal)
+        pendingDismissal = nil
+        dismiss()
+        #expect(state.handleOpenURL(url))
+        try await waitUntil { engine.starts == 1 }
+        #expect(state.handleOpenURL(url))
+        #expect(state.handleShortcut(UIApplicationShortcutItem(type: "execute", localizedTitle: "Execute")))
+        #expect(dismissals == 1 && accessRequests == 1 && engine.starts == 1 && !state.showAbortAlert)
+        engine.finish(aborted: false)
+        try await waitUntil { delay.waiting }
+        delay.release()
+        try await waitUntil { !state.isProcessing }
     }
 
     @Test("Unknown shortcuts leave modal state untouched")

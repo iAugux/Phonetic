@@ -40,6 +40,8 @@ final class AppState: ObservableObject {
     @Published var showAdditionalSettings: Bool = false
 
     private var completionTask: Task<Void, Never>?
+    private var isRequestingAccess = false
+    private var isRoutingExternalAction = false
     private let contactProvider: @MainActor () -> any ContactProcessingService
     private let requestAccess: @MainActor () async -> Bool
     private let announce: @MainActor (String) -> Void
@@ -81,6 +83,7 @@ final class AppState: ObservableObject {
     }
 
     func execute() {
+        guard !isRequestingAccess, !isRoutingExternalAction else { return }
         guard !isProcessing else {
             if canAbortProcessing {
                 showAbortAlert = true
@@ -88,8 +91,12 @@ final class AppState: ObservableObject {
             return
         }
 
+        isRequestingAccess = true
         Task { [weak self] in
-            guard let self, await self.requestAccess() else { return }
+            guard let self else { return }
+            let granted = await self.requestAccess()
+            self.isRequestingAccess = false
+            guard granted else { return }
             guard !self.isProcessing else {
                 if self.canAbortProcessing {
                     self.showAbortAlert = true
@@ -112,6 +119,7 @@ final class AppState: ObservableObject {
     }
 
     func clean() {
+        guard !isRequestingAccess, !isRoutingExternalAction else { return }
         guard !isProcessing else {
             if canAbortProcessing {
                 showAbortAlert = true
@@ -119,8 +127,12 @@ final class AppState: ObservableObject {
             return
         }
 
+        isRequestingAccess = true
         Task { [weak self] in
-            guard let self, await self.requestAccess() else { return }
+            guard let self else { return }
+            let granted = await self.requestAccess()
+            self.isRequestingAccess = false
+            guard granted else { return }
             guard !self.isProcessing else {
                 if self.canAbortProcessing {
                     self.showAbortAlert = true
@@ -134,7 +146,7 @@ final class AppState: ObservableObject {
     }
 
     func performClean() {
-        guard !isProcessing else { return }
+        guard !isProcessing, !isRequestingAccess, !isRoutingExternalAction else { return }
 
         percentage = 0
         statusText = String(localized: "Processing…")
@@ -161,7 +173,7 @@ final class AppState: ObservableObject {
 
     @discardableResult
     func handleOpenURL(_ url: URL, completion: (@MainActor () -> Void)? = nil) -> Bool {
-        guard let host = url.host else { return false }
+        guard url.scheme?.lowercased() == "phonetic", let host = url.host else { return false }
         return handleExternalAction(host.lowercased(), completion: completion)
     }
 
@@ -175,7 +187,12 @@ final class AppState: ObservableObject {
         default:
             return false
         }
+        // External requests are start commands, not taps on the in-app Stop button.
+        // Reserve the route before dismissal, including while permission is pending.
+        guard !isRoutingExternalAction, !isRequestingAccess, !isProcessing else { return true }
+        isRoutingExternalAction = true
         dismissModals {
+            self.isRoutingExternalAction = false
             performAction()
             completion?()
         }

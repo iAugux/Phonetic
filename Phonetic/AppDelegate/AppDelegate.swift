@@ -28,7 +28,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         createShortcutItemsWithIcons()
         AppBadge.shared.setCount(0)
-        application.beginBackgroundTask(withName: "showNotification", expirationHandler: nil)
         return true
     }
 
