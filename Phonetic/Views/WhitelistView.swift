@@ -296,8 +296,7 @@ struct WhitelistView: View {
     }
 
     private func loadWhitelist() {
-        let array = UserDefaults.standard.array(forKey: kWhitelistIdentifiersKey) as? [String] ?? []
-        whitelistSet = Set(array)
+        whitelistSet = ContactWhitelist.load(from: .standard)
     }
 
     private func toggleWhitelist(_ id: String) {

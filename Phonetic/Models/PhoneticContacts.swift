@@ -9,6 +9,13 @@ import UserNotifications
 
 private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.iAugus.Phonetic", category: "PhoneticContacts")
 
+// Keep whitelist parsing consistent between processing and the management UI.
+enum ContactWhitelist {
+    static func load(from userDefaults: UserDefaults) -> Set<String> {
+        Set((userDefaults.array(forKey: kWhitelistIdentifiersKey) ?? []).compactMap { $0 as? String })
+    }
+}
+
 // Track actual eligible UI publications, not background or inactive progress events.
 struct ContactProgressPublicationPolicy {
     private var lastState: UIApplication.State?
@@ -281,7 +288,7 @@ final class PhoneticContacts: @unchecked Sendable {
     private func executeContacts(count: Int, session: ContactVersionSession, continuation: AsyncStream<ProcessingEvent>.Continuation) -> ContactOperationOutcome {
         var outcome = ContactOperationOutcome.completed
         var index = 1
-        let whitelists = Set((userDefaults.array(forKey: kWhitelistIdentifiersKey) ?? []).compactMap { $0 as? String })
+        let whitelists = ContactWhitelist.load(from: userDefaults)
         do { try self.contactStore.enumerateContacts(with: CNContactFetchRequest(keysToFetch: self.keysToFetch as [CNKeyDescriptor]), usingBlock: { contact, stop in
             guard !Task.isCancelled, self.processing.withLock({ $0 }) else {
                 stop.pointee = true
@@ -341,7 +348,7 @@ final class PhoneticContacts: @unchecked Sendable {
     private func cleanContacts(count: Int, session: ContactVersionSession, continuation: AsyncStream<ProcessingEvent>.Continuation) -> ContactOperationOutcome {
         var outcome = ContactOperationOutcome.completed
         var index = 1
-        let whitelists = Set((userDefaults.array(forKey: kWhitelistIdentifiersKey) ?? []).compactMap { $0 as? String })
+        let whitelists = ContactWhitelist.load(from: userDefaults)
         do { try self.contactStore.enumerateContacts(with: CNContactFetchRequest(keysToFetch: self.keysToFetch as [CNKeyDescriptor]), usingBlock: { contact, stop in
             guard !Task.isCancelled, self.processing.withLock({ $0 }) else {
                 stop.pointee = true
