@@ -240,7 +240,8 @@ struct AppStateTests {
         state.showAdditionalSettings = true
         state.showWalkthrough = true
         state.showChooseQuickSearchAlert = true
-        state.showCleanAlert = true
+        // A pending rollback confirmation is intentionally preserved by repeat rollback.
+        state.showCleanAlert = action != "rollback"
         state.showAbortAlert = true
         let accepted: Bool = if shortcut {
             state.handleShortcut(UIApplicationShortcutItem(type: action, localizedTitle: action))
@@ -283,6 +284,51 @@ struct AppStateTests {
         try await waitUntil { delay.waiting }
         delay.release()
         try await waitUntil { !state.isProcessing }
+    }
+
+    @Test("External actions preserve modals while another contact operation is in flight",
+          arguments: ["execute", "rollback"], [false, true])
+    static func externalActionWhileBusy(action: String, shortcut: Bool) throws {
+        let engine = ProcessingService()
+        // Cancellation may clear the engine's processing flag before finalization.
+        engine.isProcessing = false
+        var dismissals = 0
+        var accessRequests = 0
+        let state = AppState(contactProvider: { engine }, isContactOperationInFlight: { true },
+                             requestAccess: { accessRequests += 1; return true },
+                             announce: { _ in }, waitForCompletion: {},
+                             dismissPresentedModals: { dismissals += 1; $0() })
+        state.showSettings = true
+        state.showAdditionalSettings = true
+        let accepted = if shortcut {
+            state.handleShortcut(UIApplicationShortcutItem(type: action, localizedTitle: action))
+        } else {
+            try state.handleOpenURL(#require(URL(string: "phonetic://\(action)")))
+        }
+        #expect(accepted && state.showSettings && state.showAdditionalSettings)
+        #expect(dismissals == 0 && accessRequests == 0 && engine.starts == 0)
+        #expect(!state.isProcessing && !state.showAbortAlert)
+    }
+
+    @Test("External rollback preserves an existing confirmation and allows a new request after cancellation")
+    static func repeatedRollback() async throws {
+        let engine = ProcessingService()
+        var dismissals = 0
+        var accessRequests = 0
+        let state = AppState(contactProvider: { engine }, isContactOperationInFlight: { false },
+                             requestAccess: { accessRequests += 1; return true },
+                             announce: { _ in }, waitForCompletion: {},
+                             dismissPresentedModals: { dismissals += 1; $0() })
+        let url = try #require(URL(string: "phonetic://rollback"))
+        #expect(state.handleOpenURL(url))
+        try await waitUntil { state.showCleanAlert }
+        #expect(state.handleOpenURL(url))
+        #expect(state.handleShortcut(UIApplicationShortcutItem(type: "rollback", localizedTitle: "Rollback")))
+        #expect(state.showCleanAlert && dismissals == 1 && accessRequests == 1 && engine.starts == 0)
+        state.showCleanAlert = false
+        #expect(state.handleOpenURL(url))
+        try await waitUntil { state.showCleanAlert }
+        #expect(dismissals == 2 && accessRequests == 2 && engine.starts == 0)
     }
 
     @Test("Unknown shortcuts leave modal state untouched")

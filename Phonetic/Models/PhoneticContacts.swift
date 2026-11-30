@@ -12,7 +12,18 @@ private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.iAug
 /// Store APIs are thread-safe; processing state is locked and lifecycle state is main-actor isolated.
 /// Remove unchecked conformance when CNContactStore and UserDefaults gain Sendable annotations.
 final class PhoneticContacts: @unchecked Sendable {
-    static let shared = PhoneticContacts()
+    // Allow routing to inspect the existing shared engine without initializing it
+    // (initialization requests notification authorization).
+    private static let initializedShared = OSAllocatedUnfairLock<PhoneticContacts?>(initialState: nil)
+    static let shared: PhoneticContacts = {
+        let engine = PhoneticContacts()
+        initializedShared.withLock { $0 = engine }
+        return engine
+    }()
+
+    @MainActor static var isSharedOperationInFlight: Bool {
+        initializedShared.withLock { $0 }?.operationInFlight == true
+    }
 
     init(userDefaults: UserDefaults, contactStore: CNContactStore = CNContactStore(),
          versionStore: ContactVersionStore = .shared, processingTask: ContactProcessingTask? = nil,

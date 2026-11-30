@@ -43,6 +43,7 @@ final class AppState: ObservableObject {
     private var isRequestingAccess = false
     private var isRoutingExternalAction = false
     private let contactProvider: @MainActor () -> any ContactProcessingService
+    private let isContactOperationInFlight: @MainActor () -> Bool
     private let requestAccess: @MainActor () async -> Bool
     private let announce: @MainActor (String) -> Void
     private let waitForCompletion: @MainActor () async throws -> Void
@@ -54,6 +55,7 @@ final class AppState: ObservableObject {
 
     init(
         contactProvider: @escaping @MainActor () -> any ContactProcessingService = { PhoneticContacts.shared },
+        isContactOperationInFlight: @escaping @MainActor () -> Bool = { PhoneticContacts.isSharedOperationInFlight },
         requestAccess: @escaping @MainActor () async -> Bool = { await AppDelegate.shared.requestContactsAccess() },
         announce: @escaping @MainActor (String) -> Void = { AccessibilityNotification.Announcement($0).post() },
         waitForCompletion: @escaping @MainActor () async throws -> Void = { try await Task.sleep(for: .seconds(1)) },
@@ -68,6 +70,7 @@ final class AppState: ObservableObject {
     ) {
         // Resolve the shared engine lazily to preserve notification authorization timing.
         self.contactProvider = contactProvider
+        self.isContactOperationInFlight = isContactOperationInFlight
         self.requestAccess = requestAccess
         self.announce = announce
         self.waitForCompletion = waitForCompletion
@@ -96,7 +99,7 @@ final class AppState: ObservableObject {
             guard let self else { return }
             let granted = await self.requestAccess()
             self.isRequestingAccess = false
-            guard granted else { return }
+            guard granted, !self.isContactOperationInFlight() else { return }
             guard !self.isProcessing else {
                 if self.canAbortProcessing {
                     self.showAbortAlert = true
@@ -132,7 +135,7 @@ final class AppState: ObservableObject {
             guard let self else { return }
             let granted = await self.requestAccess()
             self.isRequestingAccess = false
-            guard granted else { return }
+            guard granted, !self.isContactOperationInFlight() else { return }
             guard !self.isProcessing else {
                 if self.canAbortProcessing {
                     self.showAbortAlert = true
@@ -146,7 +149,8 @@ final class AppState: ObservableObject {
     }
 
     func performClean() {
-        guard !isProcessing, !isRequestingAccess, !isRoutingExternalAction else { return }
+        guard !isProcessing, !isRequestingAccess, !isRoutingExternalAction,
+              !isContactOperationInFlight() else { return }
 
         percentage = 0
         statusText = String(localized: "Processing…")
@@ -189,10 +193,14 @@ final class AppState: ObservableObject {
         }
         // External requests are start commands, not taps on the in-app Stop button.
         // Reserve the route before dismissal, including while permission is pending.
-        guard !isRoutingExternalAction, !isRequestingAccess, !isProcessing else { return true }
+        guard !isRoutingExternalAction, !isRequestingAccess, !isProcessing,
+              !isContactOperationInFlight() else { return true }
+        // Keep an existing destructive confirmation stable on repeated rollback requests.
+        guard action != "rollback" || !showCleanAlert else { return true }
         isRoutingExternalAction = true
         dismissModals {
             self.isRoutingExternalAction = false
+            guard !self.isContactOperationInFlight() else { return }
             performAction()
             completion?()
         }
