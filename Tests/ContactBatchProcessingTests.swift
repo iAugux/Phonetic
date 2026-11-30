@@ -495,6 +495,7 @@ struct ContactBatchProcessingTests {
         let f = try BatchFixture(contacts: [protected, unprotected])
         defer { f.cleanup() }
         f.defaults.set([protected.identifier, ["unexpected"], 42] as [Any], forKey: kWhitelistIdentifiersKey)
+        #expect(ContactWhitelist.load(from: f.defaults) == [protected.identifier])
         #expect(await f.run(clearing: clearing) == .completed)
         #expect(f.source.writes == 1)
         let saved = try #require(try f.source.read(identifier: protected.identifier, fields: []))
