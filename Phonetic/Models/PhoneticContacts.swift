@@ -117,7 +117,12 @@ final class PhoneticContacts: @unchecked Sendable {
         operationInFlight = true
         didWarnAboutBackgroundTime = false
         isProcessing = true
-        defer { operationInFlight = false; isProcessing = false }
+        defer {
+            operationInFlight = false
+            isProcessing = false
+            // The badge represents live progress, not the outcome of a finished operation.
+            AppBadge.shared.setCount(0)
+        }
         let store = versionStore
         let session: ContactVersionSession
         do {
@@ -193,6 +198,8 @@ final class PhoneticContacts: @unchecked Sendable {
     @MainActor private func processContactEvents(clearing: Bool, session: ContactVersionSession, task: ContactProcessingTask, resultHandler: @escaping ResultHandler) async -> ContactOperationOutcome {
         let (events, continuation) = AsyncStream<ProcessingEvent>.makeStream()
         var latestResult: String?
+        var lastPublication: ContinuousClock.Instant?
+        var pendingPercentage: Double?
         // Consume one ordered stream so completion cannot overtake queued progress updates.
         async let worker = processContactStore(clearing: clearing, session: session, continuation: continuation)
         for await event in events {
@@ -202,11 +209,27 @@ final class PhoneticContacts: @unchecked Sendable {
                 task.update(checked: 0, total: count)
             case .visited(let checked, let total):
                 task.update(checked: checked, total: total)
-                // Publish once per checked contact, including skips, without losing the last result.
-                handlingResult(resultHandler, result: latestResult, percentage: currentPercentage(checked, total: total))
+                let percentage = currentPercentage(checked, total: total)
+                let now = ContinuousClock.now
+                // Keep small batches immediate. For larger batches, coalesce only the UI
+                // callback; native progress and background warning checks still see every contact.
+                let publish = total <= 100 || checked >= total ||
+                    (lastPublication.map { now - $0 >= .milliseconds(100) } ?? true)
+                if publish {
+                    lastPublication = now
+                    pendingPercentage = nil
+                } else {
+                    pendingPercentage = percentage
+                }
+                handlingResult(resultHandler, result: latestResult, percentage: percentage, publishUI: publish)
             case .result(let result):
                 latestResult = result
             }
+        }
+        // A failed or cancelled batch may end between UI publications.
+        // Deliver its actual final progress before reporting the outcome.
+        if let pendingPercentage {
+            handlingResult(resultHandler, result: latestResult, percentage: pendingPercentage)
         }
         return await worker
     }
@@ -227,7 +250,7 @@ final class PhoneticContacts: @unchecked Sendable {
     private func executeContacts(count: Int, session: ContactVersionSession, continuation: AsyncStream<ProcessingEvent>.Continuation) -> ContactOperationOutcome {
         var outcome = ContactOperationOutcome.completed
         var index = 1
-        let whitelists = userDefaults.array(forKey: kWhitelistIdentifiersKey) as NSArray? ?? []
+        let whitelists = Set(userDefaults.stringArray(forKey: kWhitelistIdentifiersKey) ?? [])
         do { try self.contactStore.enumerateContacts(with: CNContactFetchRequest(keysToFetch: self.keysToFetch as [CNKeyDescriptor]), usingBlock: { contact, stop in
             guard !Task.isCancelled, self.processing.withLock({ $0 }) else {
                 stop.pointee = true
@@ -287,7 +310,7 @@ final class PhoneticContacts: @unchecked Sendable {
     private func cleanContacts(count: Int, session: ContactVersionSession, continuation: AsyncStream<ProcessingEvent>.Continuation) -> ContactOperationOutcome {
         var outcome = ContactOperationOutcome.completed
         var index = 1
-        let whitelists = userDefaults.array(forKey: kWhitelistIdentifiersKey) as NSArray? ?? []
+        let whitelists = Set(userDefaults.stringArray(forKey: kWhitelistIdentifiersKey) ?? [])
         do { try self.contactStore.enumerateContacts(with: CNContactFetchRequest(keysToFetch: self.keysToFetch as [CNKeyDescriptor]), usingBlock: { contact, stop in
             guard !Task.isCancelled, self.processing.withLock({ $0 }) else {
                 stop.pointee = true
@@ -371,17 +394,16 @@ final class PhoneticContacts: @unchecked Sendable {
             if !usedSystemTask {
                 scheduleLocalNotification(body: String(localized: "Your contacts have been updated."))
             }
-            AppBadge.shared.setCount(0)
         }
     }
 
-    @MainActor private func handlingResult(_ handle: ResultHandler, result: String?, percentage: Double) {
+    @MainActor private func handlingResult(_ handle: ResultHandler, result: String?, percentage: Double, publishUI: Bool = true) {
         switch applicationState() {
         case .active:
-            handle(result, percentage)
+            if publishUI { handle(result, percentage) }
         case .background:
             AppBadge.shared.setCount(Int(percentage))
-            if percentage > 95 {
+            if publishUI, percentage > 95 {
                 handle(result, percentage)
             }
             let remainingTime = backgroundTimeRemaining()

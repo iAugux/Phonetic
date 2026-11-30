@@ -489,6 +489,31 @@ struct ContactBatchProcessingTests {
         #expect(try await f.history.versions().isEmpty)
     }
 
+    @Test("Large batches retain monotonic progress and deliver the final update", arguments: [false, true])
+    static func largeBatchProgress(clearing: Bool) async throws {
+        let contacts = (0..<150).map { _ in contact() }
+        let f = try BatchFixture(contacts: contacts)
+        defer { f.cleanup() }
+        f.defaults.set(contacts.map(\.identifier), forKey: kWhitelistIdentifiersKey)
+        var updates: [Double] = []
+        #expect(await f.run(clearing: clearing) { _, percentage in updates.append(percentage) } == .completed)
+        #expect(updates.first == 1.0 / 150 * 100)
+        #expect(updates.last == 100)
+        #expect(updates == updates.sorted())
+        #expect(f.source.writes == 0)
+    }
+
+    @Test("Large partial failures flush the last actual progress before completion")
+    static func largePartialFailureProgress() async throws {
+        let contacts = [contact(), contact(), contact()] + (0..<98).map { _ in CNMutableContact() }
+        let f = try BatchFixture(contacts: contacts, failWrite: 3)
+        defer { f.cleanup() }
+        var updates: [Double] = []
+        #expect(await f.run(clearing: false) { _, percentage in updates.append(percentage) } == .failed(.saveFailed))
+        #expect(updates.last == 2.0 / 101 * 100)
+        #expect(f.source.writes == 2)
+    }
+
     @Test("Company conversion reports its result and trailing empty contacts keep it visible")
     static func companyProgress() async throws {
         let company = CNMutableContact()

@@ -158,10 +158,7 @@ private struct ContactRestoreView: View {
     @State private var resultMessage = ""
     @State private var progress = 0.0
 
-    private var groups: [(key: String, value: [ContactRestoreEntry])] {
-        Dictionary(grouping: preview?.entries ?? [], by: { $0.change.contactID })
-            .sorted { ($0.value.first?.change.contactName ?? "", $0.key) < ($1.value.first?.change.contactName ?? "", $1.key) }
-    }
+    @State private var groups: [(key: String, value: [ContactRestoreEntry])] = []
 
     private var hasSelectedConflicts: Bool {
         preview?.entries.contains { $0.isConflict && selected.contains($0.id) } == true
@@ -330,9 +327,12 @@ private struct ContactRestoreView: View {
     @MainActor private func load() async {
         errorMessage = nil
         preview = nil
+        groups = []
         selected = []
         do {
             let value = try await ContactVersionStore.shared.preview(targetOrdinal: targetOrdinal)
+            groups = Dictionary(grouping: value.entries, by: { $0.change.contactID })
+                .sorted { ($0.value.first?.change.contactName ?? "", $0.key) < ($1.value.first?.change.contactName ?? "", $1.key) }
             preview = value
             selected = Set(value.entries.filter { !$0.isConflict && $0.current != nil }.map(\.id))
         } catch { errorMessage = (error as? ContactVersionError ?? .historyUnavailable).localizedDescription }
