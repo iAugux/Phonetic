@@ -217,9 +217,11 @@ struct EditableContactView: View {
             mutableContact.setValue(quickSearchKeyText.trimmingCharacters(in: .whitespaces), forKey: key)
         }
 
+        guard AppState.shared.beginContactOperationPresentation() else { return }
         focusedField = nil
         isSaving = true
         Task {
+            defer { AppState.shared.endContactOperationPresentation() }
             let outcome = await PhoneticContacts.shared.saveEditedContact(original: contact, modified: mutableContact)
             isSaving = false
             switch outcome {
