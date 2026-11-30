@@ -9,10 +9,44 @@ import UserNotifications
 
 private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.iAugus.Phonetic", category: "PhoneticContacts")
 
+// Track actual eligible UI publications, not background or inactive progress events.
+struct ContactProgressPublicationPolicy {
+    private var lastState: UIApplication.State?
+    private var lastPublication: ContinuousClock.Instant?
+
+    static func canPublish(percentage: Double, state: UIApplication.State) -> Bool {
+        state == .active || (state == .background && percentage > 95)
+    }
+
+    mutating func shouldPublish(checked: Int, total: Int, percentage: Double,
+                                state: UIApplication.State, now: ContinuousClock.Instant) -> Bool {
+        if lastState != state {
+            lastState = state
+            lastPublication = nil
+        }
+        guard Self.canPublish(percentage: percentage, state: state) else { return false }
+        guard total <= 100 || checked >= total ||
+                (lastPublication.map { now - $0 >= .milliseconds(100) } ?? true) else { return false }
+        lastPublication = now
+        return true
+    }
+}
+
 /// Store APIs are thread-safe; processing state is locked and lifecycle state is main-actor isolated.
 /// Remove unchecked conformance when CNContactStore and UserDefaults gain Sendable annotations.
 final class PhoneticContacts: @unchecked Sendable {
-    static let shared = PhoneticContacts()
+    // Allow routing to inspect the existing shared engine without initializing it
+    // (initialization requests notification authorization).
+    private static let initializedShared = OSAllocatedUnfairLock<PhoneticContacts?>(initialState: nil)
+    static let shared: PhoneticContacts = {
+        let engine = PhoneticContacts()
+        initializedShared.withLock { $0 = engine }
+        return engine
+    }()
+
+    @MainActor static var isSharedOperationInFlight: Bool {
+        initializedShared.withLock { $0 }?.operationInFlight == true
+    }
 
     init(userDefaults: UserDefaults, contactStore: CNContactStore = CNContactStore(),
          versionStore: ContactVersionStore = .shared, processingTask: ContactProcessingTask? = nil,
@@ -198,8 +232,8 @@ final class PhoneticContacts: @unchecked Sendable {
     @MainActor private func processContactEvents(clearing: Bool, session: ContactVersionSession, task: ContactProcessingTask, resultHandler: @escaping ResultHandler) async -> ContactOperationOutcome {
         let (events, continuation) = AsyncStream<ProcessingEvent>.makeStream()
         var latestResult: String?
-        var lastPublication: ContinuousClock.Instant?
-        var pendingPercentage: Double?
+        var publication = ContactProgressPublicationPolicy()
+        var pending: (result: String?, percentage: Double)?
         // Consume one ordered stream so completion cannot overtake queued progress updates.
         async let worker = processContactStore(clearing: clearing, session: session, continuation: continuation)
         for await event in events {
@@ -210,26 +244,23 @@ final class PhoneticContacts: @unchecked Sendable {
             case .visited(let checked, let total):
                 task.update(checked: checked, total: total)
                 let percentage = currentPercentage(checked, total: total)
-                let now = ContinuousClock.now
-                // Keep small batches immediate. For larger batches, coalesce only the UI
-                // callback; native progress and background warning checks still see every contact.
-                let publish = total <= 100 || checked >= total ||
-                    (lastPublication.map { now - $0 >= .milliseconds(100) } ?? true)
-                if publish {
-                    lastPublication = now
-                    pendingPercentage = nil
-                } else {
-                    pendingPercentage = percentage
-                }
-                handlingResult(resultHandler, result: latestResult, percentage: percentage, publishUI: publish)
+                let state = applicationState()
+                // Native progress and background warnings still see every contact.
+                let publish = publication.shouldPublish(checked: checked, total: total,
+                                                        percentage: percentage, state: state, now: .now)
+                pending = publish ? nil : (latestResult, percentage)
+                handlingResult(resultHandler, result: latestResult, percentage: percentage,
+                               state: state, publishUI: publish)
             case .result(let result):
                 latestResult = result
             }
         }
         // A failed or cancelled batch may end between UI publications.
         // Deliver its actual final progress before reporting the outcome.
-        if let pendingPercentage {
-            handlingResult(resultHandler, result: latestResult, percentage: pendingPercentage)
+        if let pending, ContactProgressPublicationPolicy.canPublish(percentage: pending.percentage,
+                                                                     state: applicationState()) {
+            // Flush only the UI callback; do not replay background badge/warning bookkeeping.
+            resultHandler(pending.result, pending.percentage)
         }
         return await worker
     }
@@ -250,7 +281,7 @@ final class PhoneticContacts: @unchecked Sendable {
     private func executeContacts(count: Int, session: ContactVersionSession, continuation: AsyncStream<ProcessingEvent>.Continuation) -> ContactOperationOutcome {
         var outcome = ContactOperationOutcome.completed
         var index = 1
-        let whitelists = Set(userDefaults.stringArray(forKey: kWhitelistIdentifiersKey) ?? [])
+        let whitelists = Set((userDefaults.array(forKey: kWhitelistIdentifiersKey) ?? []).compactMap { $0 as? String })
         do { try self.contactStore.enumerateContacts(with: CNContactFetchRequest(keysToFetch: self.keysToFetch as [CNKeyDescriptor]), usingBlock: { contact, stop in
             guard !Task.isCancelled, self.processing.withLock({ $0 }) else {
                 stop.pointee = true
@@ -310,7 +341,7 @@ final class PhoneticContacts: @unchecked Sendable {
     private func cleanContacts(count: Int, session: ContactVersionSession, continuation: AsyncStream<ProcessingEvent>.Continuation) -> ContactOperationOutcome {
         var outcome = ContactOperationOutcome.completed
         var index = 1
-        let whitelists = Set(userDefaults.stringArray(forKey: kWhitelistIdentifiersKey) ?? [])
+        let whitelists = Set((userDefaults.array(forKey: kWhitelistIdentifiersKey) ?? []).compactMap { $0 as? String })
         do { try self.contactStore.enumerateContacts(with: CNContactFetchRequest(keysToFetch: self.keysToFetch as [CNKeyDescriptor]), usingBlock: { contact, stop in
             guard !Task.isCancelled, self.processing.withLock({ $0 }) else {
                 stop.pointee = true
@@ -397,15 +428,12 @@ final class PhoneticContacts: @unchecked Sendable {
         }
     }
 
-    @MainActor private func handlingResult(_ handle: ResultHandler, result: String?, percentage: Double, publishUI: Bool = true) {
-        switch applicationState() {
-        case .active:
-            if publishUI { handle(result, percentage) }
+    @MainActor private func handlingResult(_ handle: ResultHandler, result: String?, percentage: Double,
+                                           state: UIApplication.State, publishUI: Bool) {
+        if publishUI { handle(result, percentage) }
+        switch state {
         case .background:
             AppBadge.shared.setCount(Int(percentage))
-            if publishUI, percentage > 95 {
-                handle(result, percentage)
-            }
             let remainingTime = backgroundTimeRemaining()
             if remainingTime < 10, !processingTask.isUsingSystemTask, !didWarnAboutBackgroundTime {
                 // Mark before submission; further progress or foreground/background changes must not repeat the warning.
