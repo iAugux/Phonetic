@@ -25,7 +25,7 @@ case "$device_label" in
   *) echo "Unsupported SCREENSHOT_DEVICE_LABEL: $device_label" >&2; exit 2 ;;
 esac
 
-if [ ! -d "$app_path" ]; then
+if [ -z "${APP_PATH:-}" ]; then
   xcodebuild \
     -project "$repository_root/Phonetic.xcodeproj" \
     -scheme Phonetic \
@@ -34,6 +34,11 @@ if [ ! -d "$app_path" ]; then
     -derivedDataPath "$derived_data_path" \
     CODE_SIGNING_ALLOWED=NO \
     build
+fi
+
+if [ ! -d "$app_path" ]; then
+  echo "Built app not found at $app_path" >&2
+  exit 2
 fi
 
 xcrun simctl install "$SIMULATOR_UDID" "$app_path"
