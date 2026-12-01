@@ -489,6 +489,99 @@ struct ContactBatchProcessingTests {
         #expect(try await f.history.versions().isEmpty)
     }
 
+    @Test("Mixed whitelist preferences retain every valid protected identifier", arguments: [false, true])
+    static func mixedWhitelist(clearing: Bool) async throws {
+        let protected = contact(), unprotected = contact()
+        let f = try BatchFixture(contacts: [protected, unprotected])
+        defer { f.cleanup() }
+        f.defaults.set([protected.identifier, ["unexpected"], 42] as [Any], forKey: kWhitelistIdentifiersKey)
+        #expect(ContactWhitelist.load(from: f.defaults) == [protected.identifier])
+        #expect(await f.run(clearing: clearing) == .completed)
+        #expect(f.source.writes == 1)
+        let saved = try #require(try f.source.read(identifier: protected.identifier, fields: []))
+        #expect(saved.phoneticFamilyName == "Original family")
+        #expect(saved.phoneticGivenName == "Original given")
+        #expect(saved.nickname.isEmpty)
+    }
+
+    @Test("Progress publication uses a deterministic 100 ms interval and flushes final events")
+    static func progressPublicationInterval() {
+        var policy = ContactProgressPublicationPolicy()
+        let now = ContinuousClock.now
+        let publication1 = policy.shouldPublish(checked: 1, total: 200, percentage: 0.5, state: .active, now: now)
+        #expect(publication1)
+        let publication2 = policy.shouldPublish(checked: 2, total: 200, percentage: 1, state: .active, now: now.advanced(by: .milliseconds(99)))
+        #expect(!publication2)
+        let publication3 = policy.shouldPublish(checked: 3, total: 200, percentage: 1.5, state: .active, now: now.advanced(by: .milliseconds(100)))
+        #expect(publication3)
+        let publication4 = policy.shouldPublish(checked: 199, total: 200, percentage: 99.5, state: .active, now: now.advanced(by: .milliseconds(101)))
+        #expect(!publication4)
+        let publication5 = policy.shouldPublish(checked: 200, total: 200, percentage: 100, state: .active, now: now.advanced(by: .milliseconds(102)))
+        #expect(publication5)
+    }
+
+    @Test("Foreground progress resumes immediately after background or inactive events")
+    static func progressPublicationTransitions() {
+        var policy = ContactProgressPublicationPolicy()
+        let now = ContinuousClock.now
+        let publication6 = policy.shouldPublish(checked: 1, total: 200, percentage: 0.5, state: .active, now: now)
+        #expect(publication6)
+        let publication7 = policy.shouldPublish(checked: 2, total: 200, percentage: 1, state: .background, now: now)
+        #expect(!publication7)
+        let publication8 = policy.shouldPublish(checked: 3, total: 200, percentage: 1.5, state: .active, now: now)
+        #expect(publication8)
+        let publication9 = policy.shouldPublish(checked: 4, total: 200, percentage: 2, state: .inactive, now: now)
+        #expect(!publication9)
+        let publication10 = policy.shouldPublish(checked: 5, total: 200, percentage: 2.5, state: .active, now: now)
+        #expect(publication10)
+        let publication11 = policy.shouldPublish(checked: 190, total: 200, percentage: 95, state: .background, now: now)
+        #expect(!publication11)
+        let publication12 = policy.shouldPublish(checked: 191, total: 200, percentage: 95.5, state: .background, now: now)
+        #expect(publication12)
+        let publication13 = policy.shouldPublish(checked: 192, total: 200, percentage: 96, state: .background, now: now)
+        #expect(!publication13)
+        let publication14 = policy.shouldPublish(checked: 193, total: 200, percentage: 96.5, state: .active, now: now)
+        #expect(publication14)
+    }
+
+    @Test("Small batches keep their immediate callback behavior")
+    static func smallBatchPublication() {
+        var policy = ContactProgressPublicationPolicy()
+        let now = ContinuousClock.now
+        let publication15 = policy.shouldPublish(checked: 1, total: 2, percentage: 50, state: .active, now: now)
+        #expect(publication15)
+        let publication16 = policy.shouldPublish(checked: 2, total: 2, percentage: 100, state: .active, now: now)
+        #expect(publication16)
+        #expect(!ContactProgressPublicationPolicy.canPublish(percentage: 100, state: .inactive))
+        #expect(!ContactProgressPublicationPolicy.canPublish(percentage: 95, state: .background))
+        #expect(ContactProgressPublicationPolicy.canPublish(percentage: 96, state: .background))
+    }
+
+    @Test("Large batches retain monotonic progress and deliver the final update", arguments: [false, true])
+    static func largeBatchProgress(clearing: Bool) async throws {
+        let contacts = (0..<150).map { _ in contact() }
+        let f = try BatchFixture(contacts: contacts)
+        defer { f.cleanup() }
+        f.defaults.set(contacts.map(\.identifier), forKey: kWhitelistIdentifiersKey)
+        var updates: [Double] = []
+        #expect(await f.run(clearing: clearing) { _, percentage in updates.append(percentage) } == .completed)
+        #expect(updates.first == 1.0 / 150 * 100)
+        #expect(updates.last == 100)
+        #expect(updates == updates.sorted())
+        #expect(f.source.writes == 0)
+    }
+
+    @Test("Large partial failures flush the last actual progress before completion")
+    static func largePartialFailureProgress() async throws {
+        let contacts = [contact(), contact(), contact()] + (0..<98).map { _ in CNMutableContact() }
+        let f = try BatchFixture(contacts: contacts, failWrite: 3)
+        defer { f.cleanup() }
+        var updates: [Double] = []
+        #expect(await f.run(clearing: false) { _, percentage in updates.append(percentage) } == .failed(.saveFailed))
+        #expect(updates.last == 2.0 / 101 * 100)
+        #expect(f.source.writes == 2)
+    }
+
     @Test("Company conversion reports its result and trailing empty contacts keep it visible")
     static func companyProgress() async throws {
         let company = CNMutableContact()
