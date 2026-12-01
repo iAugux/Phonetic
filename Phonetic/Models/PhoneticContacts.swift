@@ -73,12 +73,20 @@ final class PhoneticContacts: @unchecked Sendable {
         self.init(userDefaults: .standard)
         logger.debug("Register notifications")
         // register user notification settings
-        Task { @MainActor in
-            do {
-                let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
-                logger.debug("Notification authorization granted: \(granted)")
-            } catch {
-                logger.error("Notification authorization failed: \(error.localizedDescription)")
+        let shouldRequestNotificationAuthorization: Bool
+#if DEBUG && targetEnvironment(simulator)
+        shouldRequestNotificationAuthorization = !ProcessInfo.processInfo.arguments.contains("-app-store-screenshots")
+#else
+        shouldRequestNotificationAuthorization = true
+#endif
+        if shouldRequestNotificationAuthorization {
+            Task { @MainActor in
+                do {
+                    let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
+                    logger.debug("Notification authorization granted: \(granted)")
+                } catch {
+                    logger.error("Notification authorization failed: \(error.localizedDescription)")
+                }
             }
         }
         NotificationCenter.default.addObserver(self, selector: #selector(reinstateBackgroundTask), name: UIApplication.didBecomeActiveNotification, object: nil)
@@ -403,9 +411,19 @@ final class PhoneticContacts: @unchecked Sendable {
             fetched.append(contact)
         }
         try Task.checkCancellation()
-        // Resolve names once, before sorting, and transfer only the immutable contacts to the UI.
-        return fetched.map { (contact: $0, name: $0.whitelistDisplayName) }
-            .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+        // Prefer phonetic names so Chinese contacts sort by pinyin instead of Han character collation.
+        return fetched.map { (contact: $0, sortName: $0.whitelistSortName, displayName: $0.whitelistDisplayName, identifier: $0.identifier) }
+            .sorted { lhs, rhs in
+                let sortOrder = lhs.sortName.localizedCompare(rhs.sortName)
+                if sortOrder != .orderedSame {
+                    return sortOrder == .orderedAscending
+                }
+                let displayOrder = lhs.displayName.localizedCompare(rhs.displayName)
+                if displayOrder != .orderedSame {
+                    return displayOrder == .orderedAscending
+                }
+                return lhs.identifier < rhs.identifier
+            }
             .map { $0.contact }
     }
 

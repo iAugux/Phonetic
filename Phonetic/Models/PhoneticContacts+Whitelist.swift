@@ -47,6 +47,14 @@ extension CNContact {
         return String(localized: "Unnamed Contact")
     }
 
+    var whitelistSortName: String {
+        let phoneticName = [phoneticFamilyName, phoneticGivenName]
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        return phoneticName.isEmpty ? whitelistDisplayName : phoneticName
+    }
+
     private var whitelistName: String? {
         // The system formatter can fall back to a nickname even in full-name mode. Only use it
         // for actual personal-name components so company/nickname fallbacks keep a stable order.

@@ -40,6 +40,11 @@ final class AppState: ObservableObject {
     @Published var showAdditionalSettings: Bool = false
 
     private var completionTask: Task<Void, Never>?
+#if DEBUG && targetEnvironment(simulator)
+    private var didStartScreenshotFixtureSetup = false
+    @Published private(set) var screenshotFixturesReady = false
+    @Published private(set) var screenshotFixturesError: String?
+#endif
     private var isRequestingAccess = false
     private var isRoutingExternalAction = false
     private var hasContactOperationPresentation = false
@@ -94,6 +99,30 @@ final class AppState: ObservableObject {
     }
 
     func setup() {
+#if DEBUG && targetEnvironment(simulator)
+        if AppStoreScreenshotFixtures.isEnabled {
+            showWalkthrough = false
+            AppStoreScreenshotFixtures.prepareSettings()
+            guard !didStartScreenshotFixtureSetup else { return }
+            didStartScreenshotFixtureSetup = true
+            Task { [weak self] in
+                guard let self else { return }
+                guard await self.requestAccess() else {
+                    self.screenshotFixturesError = "Allow Phonetic to access Contacts, then relaunch the screenshot fixture."
+                    self.screenshotFixturesReady = true
+                    return
+                }
+                do {
+                    try AppStoreScreenshotFixtures.seedContacts(in: AppDelegate.shared.contactStore)
+                } catch {
+                    print("Screenshot contact fixture seeding failed: \(error.localizedDescription)")
+                    self.screenshotFixturesError = error.localizedDescription
+                }
+                self.screenshotFixturesReady = true
+            }
+            return
+        }
+#endif
         if !UserDefaults.standard.bool(forKey: displayedWalthroughKey) {
             showWalkthrough = true
         } else {
