@@ -32,12 +32,20 @@ final class PhoneticContacts: @unchecked Sendable {
         self.init(userDefaults: .standard)
         logger.debug("Register notifications")
         // register user notification settings
-        Task { @MainActor in
-            do {
-                let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
-                logger.debug("Notification authorization granted: \(granted)")
-            } catch {
-                logger.error("Notification authorization failed: \(error.localizedDescription)")
+        let shouldRequestNotificationAuthorization: Bool
+#if DEBUG && targetEnvironment(simulator)
+        shouldRequestNotificationAuthorization = !ProcessInfo.processInfo.arguments.contains("-app-store-screenshots")
+#else
+        shouldRequestNotificationAuthorization = true
+#endif
+        if shouldRequestNotificationAuthorization {
+            Task { @MainActor in
+                do {
+                    let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
+                    logger.debug("Notification authorization granted: \(granted)")
+                } catch {
+                    logger.error("Notification authorization failed: \(error.localizedDescription)")
+                }
             }
         }
         NotificationCenter.default.addObserver(self, selector: #selector(reinstateBackgroundTask), name: UIApplication.didBecomeActiveNotification, object: nil)

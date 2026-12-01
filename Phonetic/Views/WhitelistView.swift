@@ -24,6 +24,11 @@ struct WhitelistView: View {
     @State private var refreshCoordinator = WhitelistContactRefreshCoordinator()
     @State private var errorMessage: String?
 
+    init(initialSegment: Int = 0, initialSearchText: String = "") {
+        _selectedSegment = State(initialValue: initialSegment)
+        _searchText = State(initialValue: initialSearchText)
+    }
+
     private var filteredContacts: [CNContact] {
         var result = contacts
 

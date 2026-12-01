@@ -42,6 +42,8 @@ final class AppState: ObservableObject {
     private var completionTask: Task<Void, Never>?
 #if DEBUG && targetEnvironment(simulator)
     private var didStartScreenshotFixtureSetup = false
+    @Published private(set) var screenshotFixturesReady = false
+    @Published private(set) var screenshotFixturesError: String?
 #endif
     private let contactProvider: @MainActor () -> any ContactProcessingService
     private let requestAccess: @MainActor () async -> Bool
@@ -84,12 +86,18 @@ final class AppState: ObservableObject {
             didStartScreenshotFixtureSetup = true
             Task { [weak self] in
                 guard let self else { return }
-                guard await self.requestAccess() else { return }
+                guard await self.requestAccess() else {
+                    self.screenshotFixturesError = "Allow Phonetic to access Contacts, then relaunch the screenshot fixture."
+                    self.screenshotFixturesReady = true
+                    return
+                }
                 do {
                     try AppStoreScreenshotFixtures.seedContacts(in: AppDelegate.shared.contactStore)
                 } catch {
                     print("Screenshot contact fixture seeding failed: \(error.localizedDescription)")
+                    self.screenshotFixturesError = error.localizedDescription
                 }
+                self.screenshotFixturesReady = true
             }
             return
         }

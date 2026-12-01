@@ -16,7 +16,17 @@ struct PhoneticApp: App {
 
     var body: some Scene {
         WindowGroup {
-            MainView()
+            Group {
+#if DEBUG && targetEnvironment(simulator)
+                if AppStoreScreenshotFixtures.isEnabled {
+                    AppStoreScreenshotScenarioView()
+                } else {
+                    MainView()
+                }
+#else
+                MainView()
+#endif
+            }
                 .environmentObject(appState)
                 .preferredColorScheme(.dark)
                 .tint(AppColor.accent)
