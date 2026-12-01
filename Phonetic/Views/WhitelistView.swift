@@ -94,10 +94,11 @@ struct WhitelistView: View {
                     Button("Choose Contacts") { showContactAccessPicker = true }
                 }
             } else {
-                contactList
+                let visibleContacts = filteredContacts
+                contactList(visibleContacts)
                     .contentMargins(.top, 8, for: .scrollContent)
                     .overlay {
-                        if filteredContacts.isEmpty {
+                        if visibleContacts.isEmpty {
                             if !searchText.isEmpty {
                                 ContentUnavailableView.search(text: searchText)
                             } else if selectedSegment == 1 {
@@ -195,9 +196,9 @@ struct WhitelistView: View {
         }
     }
 
-    private var contactList: some View {
+    private func contactList(_ visibleContacts: [CNContact]) -> some View {
         List {
-            ForEach(filteredContacts, id: \.identifier) { contact in
+            ForEach(visibleContacts, id: \.identifier) { contact in
                 contactRow(contact)
                     .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 8))
             }
@@ -300,8 +301,7 @@ struct WhitelistView: View {
     }
 
     private func loadWhitelist() {
-        let array = UserDefaults.standard.array(forKey: kWhitelistIdentifiersKey) as? [String] ?? []
-        whitelistSet = Set(array)
+        whitelistSet = ContactWhitelist.load(from: .standard)
     }
 
     private func toggleWhitelist(_ id: String) {

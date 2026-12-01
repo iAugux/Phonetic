@@ -84,13 +84,55 @@ sources. They do not edit system contacts or submit real background jobs.
 | High | Native continued processing | Fake-client tests cover ordering and cancellation, but the real system client remains unexecuted. Validate iOS 26 submission, iOS 27 asynchronous submission results, expiration, and delayed system launch on supported devices. Unit tests should not submit real OS tasks. |
 | Medium | Restore and editor interaction | `ContactVersionsView.swift` and `EditableContactView.swift` have no executed lines in this run. Engine/store tests now cover save and selective restore, but do not establish selection controls, empty/conflicting restore presentation, retry, post-restore UI refresh, or editor save/error presentation. |
 | Medium | Settings, onboarding, and reactive examples | `AdditionalSettingsView.swift` and `WalkthroughView.swift` have no executed lines. Verify setting changes propagate to the example and subsequent processing, permission navigation, and preservation of selections. Prefer observable behavior over merely instantiating each view. |
-| Medium | Polyphonic correction settings | The correction path still depends on global polyphonic settings. Isolate that dependency before adding cases for enabled/disabled characters and compound surnames without mutating shared defaults. |
+| Medium | Polyphonic correction settings | The correction path now supports injected defaults and tests cover individual and overlapping compound rules. Verify the settings UI and subsequent real contact processing together. |
 | Medium | Loading, animation, and accessibility | `DelayedProgressView.swift` has no executed lines. Verify fast completion, delayed appearance, cancellation, and reentry. Existing layout tests do not establish VoiceOver order, focus, Reduce Motion behavior, or smooth visual transitions; use targeted UI/device checks. |
 
 Uncovered localizable titles, framework adapters, and view declarations should not
 be exercised solely to increase the aggregate number. The next useful investment
 is UI contracts and system integration, rather than repeating already covered
 formatting combinations or raising the overall percentage with view construction.
+
+## Fetch-key contracts and opt-in native Contacts test
+
+The ordinary suite checks the batch and whitelist key requests for each supported
+quick-search destination and every optional cleaning field. In-memory Contacts
+fakes still return complete contacts; assigning empty values would not simulate
+an unfetched property. The simulator-only `NativeContactsFetchTests` instead uses
+the actual framework and the production history read adapter.
+
+To run this test:
+
+1. Use a dedicated iOS simulator with no personal contacts. In Contacts, create
+   exactly one fixture with given name `PhoneticIntegrationFixture`, family
+   name `林`, and any nickname. Grant Phonetic full Contacts access.
+2. Set `PHONETIC_CONTACTS_INTEGRATION=1` in the test process environment
+   (for example, the Xcode test scheme's environment variables). Run
+   `NativeContactsFetchTests` and confirm that the test is executed, not skipped.
+3. The test only fetches the fixture and modifies an in-memory copy. It does not
+   save or delete system contacts, request permissions, or submit background
+   jobs. An absent fixture or missing permission fails an explicitly enabled run.
+
+The test verifies that a deliberately partial fetch omits Notes and refuses
+history reads for that unfetched field; it exercises the production batch and
+whitelist fetch descriptors and history read adapter. The default suite does
+not run this opt-in test.
+
+Before release, also exercise these system and UI paths on a dedicated signed
+test device with disposable contacts:
+
+- Verify the distribution archive's Notes entitlement. With a fixture that has
+  Notes, add initials to Notes, edit the quick-search field, clear Notes, and
+  restore the selected field. Confirm the original Notes content can be restored.
+- Test cold and warm URL launches for execute and rollback, including duplicate
+  requests during permission dialogs and processing, and both home-screen quick
+  actions. Execute starts without confirmation; rollback requests confirmation.
+  The app no longer force-suspends itself. A duplicate must not show Stop.
+- Verify full and limited Contacts access, cancellation, background processing
+  and expiration on iOS 26 and 27. Confirm terminal badges clear.
+- Exercise editing, restore preview selection, conflicts, unavailable contacts,
+  retry and completion UI; confirm that no unintended fields are written.
+
+These checks are a test plan, not a claim that the signed-device paths have passed.
 
 ## Reproducing the measurement
 

@@ -33,9 +33,6 @@ struct PhoneticApp: App {
                 .onAppear {
                     appState.setup()
                 }
-                .onOpenURL { url in
-                    appState.handleOpenURL(url)
-                }
         }
     }
 }

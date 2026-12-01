@@ -5,11 +5,7 @@ import UIKit
 
 extension AppDelegate {
     func handleURL(_ url: URL) -> Bool {
-        AppState.shared.handleOpenURL(url) {
-            if url.host?.lowercased() == Type.execute.rawValue {
-                UIApplication.shared.perform(#selector(URLSessionTask.suspend))
-            }
-        }
+        AppState.shared.handleOpenURL(url)
     }
 
     func handleShortcut(_ shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {

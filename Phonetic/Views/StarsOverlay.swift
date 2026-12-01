@@ -49,12 +49,14 @@ final class StarsOverlay: UIView {
 extension StarsOverlay {
     func startAnimating() {
         guard emitterTimer == nil else { return }
+        emitter.birthRate = 1
         emitterTimer = Timer.scheduledTimer(timeInterval: 0.08, target: self, selector: #selector(randomizeEmitterPosition), userInfo: nil, repeats: true)
     }
 
     func stopAnimating() {
         emitterTimer?.invalidate()
         emitterTimer = nil
+        emitter.birthRate = 0
     }
 
     private func setUp() {
@@ -62,14 +64,15 @@ extension StarsOverlay {
         emitter.emitterShape = .circle
         emitter.renderMode = .oldestFirst
         emitter.preservesDepth = true
+        emitter.birthRate = 0
         emitter.emitterCells = [particle]
     }
 
     @objc
     private func randomizeEmitterPosition() {
         let sizeWidth = max(bounds.width, bounds.height)
+        guard sizeWidth.isFinite, sizeWidth > 0 else { return }
         let radius = CGFloat(arc4random()).truncatingRemainder(dividingBy: sizeWidth)
         emitter.emitterSize = CGSize(width: radius, height: radius)
-        particle.birthRate = 10 + sqrt(Float(radius))
     }
 }

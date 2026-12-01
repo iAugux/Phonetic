@@ -45,7 +45,11 @@ final class AppState: ObservableObject {
     @Published private(set) var screenshotFixturesReady = false
     @Published private(set) var screenshotFixturesError: String?
 #endif
+    private var isRequestingAccess = false
+    private var isRoutingExternalAction = false
+    private var hasContactOperationPresentation = false
     private let contactProvider: @MainActor () -> any ContactProcessingService
+    private let isContactOperationInFlight: @MainActor () -> Bool
     private let requestAccess: @MainActor () async -> Bool
     private let announce: @MainActor (String) -> Void
     private let waitForCompletion: @MainActor () async throws -> Void
@@ -57,6 +61,7 @@ final class AppState: ObservableObject {
 
     init(
         contactProvider: @escaping @MainActor () -> any ContactProcessingService = { PhoneticContacts.shared },
+        isContactOperationInFlight: @escaping @MainActor () -> Bool = { PhoneticContacts.isSharedOperationInFlight },
         requestAccess: @escaping @MainActor () async -> Bool = { await AppDelegate.shared.requestContactsAccess() },
         announce: @escaping @MainActor (String) -> Void = { AccessibilityNotification.Announcement($0).post() },
         waitForCompletion: @escaping @MainActor () async throws -> Void = { try await Task.sleep(for: .seconds(1)) },
@@ -71,10 +76,26 @@ final class AppState: ObservableObject {
     ) {
         // Resolve the shared engine lazily to preserve notification authorization timing.
         self.contactProvider = contactProvider
+        self.isContactOperationInFlight = isContactOperationInFlight
         self.requestAccess = requestAccess
         self.announce = announce
         self.waitForCompletion = waitForCompletion
         self.dismissPresentedModals = dismissPresentedModals
+    }
+
+    // Reserve the editor/restore presentation synchronously, before its Task starts.
+    func beginContactOperationPresentation() -> Bool {
+        guard !isRoutingExternalAction, !hasContactOperationPresentation else { return false }
+        hasContactOperationPresentation = true
+        return true
+    }
+
+    func endContactOperationPresentation() {
+        hasContactOperationPresentation = false
+    }
+
+    private var isOtherContactOperationInFlight: Bool {
+        hasContactOperationPresentation || isContactOperationInFlight()
     }
 
     func setup() {
@@ -110,6 +131,7 @@ final class AppState: ObservableObject {
     }
 
     func execute() {
+        guard !isRequestingAccess, !isRoutingExternalAction else { return }
         guard !isProcessing else {
             if canAbortProcessing {
                 showAbortAlert = true
@@ -117,8 +139,12 @@ final class AppState: ObservableObject {
             return
         }
 
+        isRequestingAccess = true
         Task { [weak self] in
-            guard let self, await self.requestAccess() else { return }
+            guard let self else { return }
+            let granted = await self.requestAccess()
+            self.isRequestingAccess = false
+            guard granted, !self.isOtherContactOperationInFlight else { return }
             guard !self.isProcessing else {
                 if self.canAbortProcessing {
                     self.showAbortAlert = true
@@ -141,6 +167,7 @@ final class AppState: ObservableObject {
     }
 
     func clean() {
+        guard !isRequestingAccess, !isRoutingExternalAction else { return }
         guard !isProcessing else {
             if canAbortProcessing {
                 showAbortAlert = true
@@ -148,8 +175,12 @@ final class AppState: ObservableObject {
             return
         }
 
+        isRequestingAccess = true
         Task { [weak self] in
-            guard let self, await self.requestAccess() else { return }
+            guard let self else { return }
+            let granted = await self.requestAccess()
+            self.isRequestingAccess = false
+            guard granted, !self.isOtherContactOperationInFlight else { return }
             guard !self.isProcessing else {
                 if self.canAbortProcessing {
                     self.showAbortAlert = true
@@ -163,7 +194,8 @@ final class AppState: ObservableObject {
     }
 
     func performClean() {
-        guard !isProcessing else { return }
+        guard !isProcessing, !isRequestingAccess, !isRoutingExternalAction,
+              !isOtherContactOperationInFlight else { return }
 
         percentage = 0
         statusText = String(localized: "Processing…")
@@ -190,7 +222,7 @@ final class AppState: ObservableObject {
 
     @discardableResult
     func handleOpenURL(_ url: URL, completion: (@MainActor () -> Void)? = nil) -> Bool {
-        guard let host = url.host else { return false }
+        guard url.scheme?.lowercased() == "phonetic", let host = url.host else { return false }
         return handleExternalAction(host.lowercased(), completion: completion)
     }
 
@@ -204,7 +236,16 @@ final class AppState: ObservableObject {
         default:
             return false
         }
+        // External requests are start commands, not taps on the in-app Stop button.
+        // Reserve the route before dismissal, including while permission is pending.
+        guard !isRoutingExternalAction, !isRequestingAccess, !isProcessing,
+              !isOtherContactOperationInFlight else { return true }
+        // Keep an existing destructive confirmation stable on repeated rollback requests.
+        guard action != "rollback" || !showCleanAlert else { return true }
+        isRoutingExternalAction = true
         dismissModals {
+            self.isRoutingExternalAction = false
+            guard !self.isOtherContactOperationInFlight else { return }
             performAction()
             completion?()
         }
