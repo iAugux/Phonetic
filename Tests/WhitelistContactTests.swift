@@ -91,6 +91,17 @@ struct WhitelistContactTests {
         }
     }
 
+    @Test("Restricted authorization is distinguished from denied and granted states")
+    static func restrictedAccessState() {
+        #expect(WhitelistAccessPresentation.isRestricted(.restricted))
+        #expect(!WhitelistAccessPresentation.isRestricted(.denied))
+        #expect(!WhitelistAccessPresentation.isRestricted(.authorized))
+        #expect(!WhitelistAccessPresentation.isRestricted(.notDetermined))
+        if #available(iOS 18.0, *) {
+            #expect(!WhitelistAccessPresentation.isRestricted(.limited))
+        }
+    }
+
     @Test("full names retain prefix, given name, and family name")
     static func fullNames() throws {
         let contact = CNMutableContact()

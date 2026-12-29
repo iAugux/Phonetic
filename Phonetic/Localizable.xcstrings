@@ -847,28 +847,6 @@
         }
       }
     },
-    "Contacts access is restricted on this device, such as by Screen Time or device management settings." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contacts access is restricted on this device, such as by Screen Time or device management settings."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此设备上的通讯录访问受到限制（例如“屏幕使用时间”或设备管理设置）。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此裝置上的聯絡人取用受到限制（例如「螢幕使用時間」或裝置管理設定）。"
-          }
-        }
-      }
-    },
     "Contacts Access Needed" : {
       "localizations" : {
         "en" : {
@@ -2443,6 +2421,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "部分完成"
+          }
+        }
+      }
+    },
+    "Phonetic cannot access your contacts because access is restricted on this device, such as by Screen Time or device management." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phonetic cannot access your contacts because access is restricted on this device, such as by Screen Time or device management."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由于此设备受到限制（例如“屏幕使用时间”或设备管理），Phonetic 无法访问你的通讯录。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由於此裝置受到限制（例如「螢幕使用時間」或裝置管理），Phonetic 無法取用你的聯絡人。"
           }
         }
       }
