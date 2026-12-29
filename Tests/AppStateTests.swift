@@ -198,6 +198,7 @@ struct AppStateTests {
         let engine = ProcessingService(), delay = CompletionDelay()
         let state = state(engine: engine, delay: delay)
         state.showSettings = true
+        state.showPolyphonic = true
         state.showAdditionalSettings = true
         state.showWalkthrough = true
         state.showChooseQuickSearchAlert = true
@@ -207,7 +208,7 @@ struct AppStateTests {
 
         #expect(try !state.handleOpenURL(#require(URL(string: "phonetic://activity"))) { navigationCompleted = true })
         #expect(!navigationCompleted)
-        #expect(state.showSettings && state.showAdditionalSettings && state.showWalkthrough)
+        #expect(state.showSettings && state.showPolyphonic && state.showAdditionalSettings && state.showWalkthrough)
         #expect(state.showChooseQuickSearchAlert && state.showCleanAlert && state.showAbortAlert)
         #expect(engine.starts == 0 && !state.isProcessing)
         #expect(try !state.handleOpenURL(#require(URL(string: "https://activity"))))
@@ -238,6 +239,7 @@ struct AppStateTests {
         let state = AppState(contactProvider: { engine }, requestAccess: { accessRequests += 1; return false },
                              announce: { _ in }, waitForCompletion: {}, dismissPresentedModals: { pendingDismissal = $0 })
         state.showSettings = true
+        state.showPolyphonic = true
         state.showAdditionalSettings = true
         state.showWalkthrough = true
         state.showChooseQuickSearchAlert = true
@@ -250,7 +252,7 @@ struct AppStateTests {
             try state.handleOpenURL(#require(URL(string: "phonetic://\(action.uppercased())"))) { navigationCompleted = true }
         }
         #expect(accepted && accessRequests == 0 && engine.starts == 0 && !navigationCompleted)
-        #expect(!state.showSettings && !state.showAdditionalSettings && !state.showWalkthrough)
+        #expect(!state.showSettings && !state.showPolyphonic && !state.showAdditionalSettings && !state.showWalkthrough)
         #expect(!state.showChooseQuickSearchAlert && !state.showCleanAlert && !state.showAbortAlert)
         let dismiss = try #require(pendingDismissal)
         dismiss()
@@ -300,6 +302,7 @@ struct AppStateTests {
                              announce: { _ in }, waitForCompletion: {},
                              dismissPresentedModals: { dismissals += 1; $0() })
         state.showSettings = true
+        state.showPolyphonic = true
         state.showAdditionalSettings = true
         let accepted = if shortcut {
             state.handleShortcut(UIApplicationShortcutItem(type: action, localizedTitle: action))

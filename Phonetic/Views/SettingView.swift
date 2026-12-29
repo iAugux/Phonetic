@@ -4,23 +4,35 @@
 import SwiftUI
 
 struct SettingView: View {
+    @EnvironmentObject private var appState: AppState
     @AppStorage(kFixPolyphonicChar) private var fixPolyphonicChar: Bool = kFixPolyphonicCharDefaultBool
     @AppStorage(kUseTones) private var useTones: Bool = kUseTonesDefaultBool
     @AppStorage(kUpcasePinyin) private var upcasePinyin: Bool = kUpcasePinyinDefaultBool
 
-    @State private var showPolyphonic = false
-    @State private var showAdditionalSettings = false
+    @State private var pendingSheet: PendingSheet?
+
+    private enum PendingSheet {
+        case polyphonic
+        case additionalSettings
+    }
 
     var body: some View {
         ViewThatFits(in: .vertical) {
             settingsContent
             ScrollView { settingsContent }
         }
-        .sheet(isPresented: $showPolyphonic) {
-            PolyphonicView()
-        }
-        .sheet(isPresented: $showAdditionalSettings) {
-            AdditionalSettingsView()
+        .onDisappear {
+            // Present sheets from MainView after the popover finishes dismissing to avoid
+            // stacking sheets on top of a Liquid Glass popover presentation.
+            guard let destination = pendingSheet else { return }
+            pendingSheet = nil
+            guard !appState.isProcessing, !appState.showCleanAlert else { return }
+            switch destination {
+            case .polyphonic:
+                appState.showPolyphonic = true
+            case .additionalSettings:
+                appState.showAdditionalSettings = true
+            }
         }
     }
 
@@ -32,7 +44,7 @@ struct SettingView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityHidden(true)
 
-                    Button(action: { showPolyphonic = true }) {
+                    Button(action: { presentSheet(.polyphonic) }) {
                         Image(systemName: "plus.circle")
                             .font(.body)
                             .foregroundStyle(AppColor.accent)
@@ -72,7 +84,7 @@ struct SettingView: View {
             }
 
             // More Settings Button
-            Button(action: { showAdditionalSettings = true }) {
+            Button(action: { presentSheet(.additionalSettings) }) {
                 Text("Additional Settings")
                     .font(.callout.weight(.semibold))
                     .frame(maxWidth: .infinity)
@@ -83,6 +95,11 @@ struct SettingView: View {
             .padding(.top, 6)
         }
         .padding(20)
+    }
+
+    private func presentSheet(_ sheet: PendingSheet) {
+        pendingSheet = sheet
+        appState.showSettings = false
     }
 
     private func explanatoryNote(_ title: LocalizedStringKey, example: LocalizedStringKey) -> some View {

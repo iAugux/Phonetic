@@ -152,22 +152,18 @@ struct WhitelistView: View {
                     }
                 } else {
                     Button {
+                        guard !showTipsPopover else { return }
                         showTipsPopover = true
                     } label: {
                         Label("Tips", systemImage: Constants.infoSymbolName)
                     }
                     .tint(Color.primary)
-                    .popover(isPresented: $showTipsPopover, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
-                        ScrollView {
-                            Text("""
-                                Phonetic skips whitelisted contacts when adding pinyin or clearing fields.
-
-                                Tap a star to add or remove a contact from the whitelist. Switch to Whitelist and tap a contact to edit its fields manually.
-                                """)
-                                .multilineTextAlignment(.leading)
-                                .padding()
+                    .popover(isPresented: $showTipsPopover) {
+                        ViewThatFits(in: .vertical) {
+                            tipsContent
+                            ScrollView { tipsContent }
                         }
-                        .frame(width: 220, alignment: .leading)
+                        .frame(idealWidth: 240, maxWidth: 240)
                         .font(.callout)
                         .presentationCompactAdaptation(.popover)
                     }
@@ -186,6 +182,9 @@ struct WhitelistView: View {
             loadWhitelist()
             refreshContacts()
         }
+        .onChange(of: selectedSegment) { _, _ in
+            showTipsPopover = false
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 refreshContacts()
@@ -194,6 +193,18 @@ struct WhitelistView: View {
         .onDisappear {
             refreshCoordinator.cancel()
         }
+    }
+
+    private var tipsContent: some View {
+        Text("""
+            Phonetic skips whitelisted contacts when adding pinyin or clearing fields.
+
+            Tap a star to add or remove a contact from the whitelist. Switch to Whitelist and tap a contact to edit its fields manually.
+            """)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
     }
 
     private func contactList(_ visibleContacts: [CNContact]) -> some View {

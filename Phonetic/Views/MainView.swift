@@ -88,6 +88,7 @@ struct MainView: View {
 
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: {
+                        guard !appState.showSettings else { return }
                         appState.showSettings = true
                     }) {
                         Label("Settings", systemImage: "gearshape")
@@ -103,6 +104,9 @@ struct MainView: View {
             }
         }
         // Sheets
+        .sheet(isPresented: $appState.showPolyphonic) {
+            PolyphonicView()
+        }
         .sheet(isPresented: $appState.showAdditionalSettings) {
             AdditionalSettingsView()
         }
