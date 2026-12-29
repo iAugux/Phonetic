@@ -205,7 +205,7 @@ extension PhoneticContacts {
         }
 
         str = String(str.dropLast(2))
-        return String(format: str)
+        return str
     }
 }
 

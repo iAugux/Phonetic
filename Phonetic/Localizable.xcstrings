@@ -847,6 +847,28 @@
         }
       }
     },
+    "Contacts access is restricted on this device, such as by Screen Time or device management settings." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contacts access is restricted on this device, such as by Screen Time or device management settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备上的通讯录访问受到限制（例如“屏幕使用时间”或设备管理设置）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此裝置上的聯絡人取用受到限制（例如「螢幕使用時間」或裝置管理設定）。"
+          }
+        }
+      }
+    },
     "Contacts Access Needed" : {
       "localizations" : {
         "en" : {
@@ -865,6 +887,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要取用聯絡人"
+          }
+        }
+      }
+    },
+    "Contacts Access Restricted" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contacts Access Restricted"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通讯录访问受限"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聯絡人取用受限"
           }
         }
       }
@@ -2474,24 +2518,24 @@
         }
       }
     },
-    "Phonetic skips whitelisted contacts when adding pinyin or clearing fields.\n\nTap a star to add or remove a contact from the whitelist. Tap a contact to edit its fields manually." : {
+    "Phonetic skips whitelisted contacts when adding pinyin or clearing fields.\n\nTap a star to add or remove a contact from the whitelist. Switch to Whitelist and tap a contact to edit its fields manually." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Phonetic skips whitelisted contacts when adding pinyin or clearing fields.\n\nTap a star to add or remove a contact from the whitelist. Tap a contact to edit its fields manually."
+            "value" : "Phonetic skips whitelisted contacts when adding pinyin or clearing fields.\n\nTap a star to add or remove a contact from the whitelist. Switch to Whitelist and tap a contact to edit its fields manually."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "添加拼音或清除字段时，Phonetic 会跳过白名单中的联系人。\n\n轻点星标可将联系人加入或移出白名单。轻点联系人可手动编辑其字段。"
+            "value" : "添加拼音或清除字段时，Phonetic 会跳过白名单中的联系人。\n\n轻点星标可将联系人加入或移出白名单。切换到“白名单”后，轻点联系人可手动编辑其字段。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "加入拼音或清除欄位時，Phonetic 會略過白名單中的聯絡人。\n\n點一下星號可將聯絡人加入或移出白名單。點一下聯絡人可手動編輯其欄位。"
+            "value" : "加入拼音或清除欄位時，Phonetic 會略過白名單中的聯絡人。\n\n點一下星號可將聯絡人加入或移出白名單。切換到「白名單」後，點一下聯絡人可手動編輯其欄位。"
           }
         }
       }
@@ -3578,6 +3622,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用白名單略過指定聯絡人"
+          }
+        }
+      }
+    },
+    "Skipped %lld contacts that could not be updated: %@, and %lld more. Other changes were saved to Version History." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skipped %1$lld contacts that could not be updated: %2$@, and %3$lld more. Other changes were saved to Version History."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已跳过 %1$lld 个无法更新的联系人：%2$@ 等另外 %3$lld 个。其余修改已保存到版本历史。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已略過 %1$lld 個無法更新的聯絡人：%2$@ 等另外 %3$lld 個。其餘變更已儲存至版本記錄。"
+          }
+        }
+      }
+    },
+    "Skipped contacts that could not be updated (%lld): %@. Other changes were saved to Version History." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skipped contacts that could not be updated (%1$lld): %2$@. Other changes were saved to Version History."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已跳过 %1$lld 个无法更新的联系人：%2$@。其余修改已保存到版本历史。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已略過 %1$lld 個無法更新的聯絡人：%2$@。其餘變更已儲存至版本記錄。"
+          }
+        }
+      }
+    },
+    "Skipped contacts that could not be updated: %lld. Other changes were saved to Version History." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skipped contacts that could not be updated: %lld. Other changes were saved to Version History."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已跳过 %lld 个无法更新的联系人。其余修改已保存到版本历史。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已略過 %lld 個無法更新的聯絡人。其餘變更已儲存至版本記錄。"
           }
         }
       }

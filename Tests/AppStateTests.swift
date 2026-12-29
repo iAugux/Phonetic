@@ -96,7 +96,8 @@ struct AppStateTests {
         engine.progress(40)
         engine.finish(outcome: .failed(.historyUnavailable))
         try await waitUntil { delay.waiting }
-        #expect(state.showProcessingError && state.processingErrorMessage == ContactVersionError.historyUnavailable.localizedDescription)
+        #expect(state.showProcessingError && state.processingErrorTitle == ContactOperationOutcome.failed(.historyUnavailable).status)
+        #expect(state.processingErrorMessage == ContactVersionError.historyUnavailable.localizedDescription)
         #expect(state.lastOutcome == .failed(.historyUnavailable))
         #expect(state.percentage == 40 && state.statusText == ContactOperationOutcome.failed(.historyUnavailable).status)
         delay.release()

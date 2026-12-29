@@ -162,7 +162,7 @@ struct WhitelistView: View {
                             Text("""
                                 Phonetic skips whitelisted contacts when adding pinyin or clearing fields.
 
-                                Tap a star to add or remove a contact from the whitelist. Tap a contact to edit its fields manually.
+                                Tap a star to add or remove a contact from the whitelist. Switch to Whitelist and tap a contact to edit its fields manually.
                                 """)
                                 .multilineTextAlignment(.leading)
                                 .padding()

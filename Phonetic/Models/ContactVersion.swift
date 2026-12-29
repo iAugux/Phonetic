@@ -3,6 +3,13 @@ import Foundation
 
 enum ContactVersionError: Error, LocalizedError, Sendable, Equatable {
     case historyUnavailable, contactsChanged, saveFailed, busy, accessNeeded, historyChanged, storageLimitReached
+    case partialFailures(count: Int, names: [String])
+
+    static let maxReportedFailedNames = 5
+
+    var isSkippableBatchFailure: Bool {
+        self == .saveFailed || self == .contactsChanged
+    }
 
     var errorDescription: String? {
         switch self {
@@ -13,7 +20,21 @@ enum ContactVersionError: Error, LocalizedError, Sendable, Equatable {
         case .accessNeeded: String(localized: "Allow contacts access in Settings to view a restore preview or recover pending changes.")
         case .historyChanged: String(localized: "Version history has changed. Reload the history or restore preview before continuing.")
         case .storageLimitReached: String(localized: "This operation needs more history space than the storage limit allows. Changes already made are kept.")
+        case .partialFailures(let count, let names): Self.partialFailuresDescription(count: count, names: names)
         }
+    }
+
+    private static func partialFailuresDescription(count: Int, names: [String]) -> String {
+        let displayed = Array(names.prefix(maxReportedFailedNames))
+        guard !displayed.isEmpty else {
+            return String(localized: "Skipped contacts that could not be updated: \(count). Other changes were saved to Version History.")
+        }
+        let formattedNames = ListFormatter.localizedString(byJoining: displayed)
+        let remaining = max(0, count - displayed.count)
+        if remaining > 0 {
+            return String(localized: "Skipped \(count) contacts that could not be updated: \(formattedNames), and \(remaining) more. Other changes were saved to Version History.")
+        }
+        return String(localized: "Skipped contacts that could not be updated (\(count)): \(formattedNames). Other changes were saved to Version History.")
     }
 }
 
@@ -29,6 +50,7 @@ enum ContactOperationOutcome: Sendable, Equatable {
         switch self {
         case .completed: String(localized: "Completed")
         case .stopped: String(localized: "Stopped")
+        case .failed(.partialFailures): String(localized: "Partially Completed")
         case .failed: String(localized: "Unable to Update Contacts")
         }
     }
@@ -210,7 +232,14 @@ protocol ContactVersionSource: Sendable {
     func save(_ contact: CNMutableContact) throws
 }
 
-struct SystemContactVersionSource: ContactVersionSource {
+// Reuse one CNContactStore instance across reads and saves to avoid per-contact XPC setup.
+final class SystemContactVersionSource: ContactVersionSource, @unchecked Sendable {
+    private let contactStore: CNContactStore
+
+    init(contactStore: CNContactStore = CNContactStore()) {
+        self.contactStore = contactStore
+    }
+
     func hasAccess() -> Bool {
         let status = CNContactStore.authorizationStatus(for: .contacts)
         if status == .authorized {
@@ -226,7 +255,7 @@ struct SystemContactVersionSource: ContactVersionSource {
         guard hasAccess() else { throw ContactVersionError.accessNeeded }
         do {
             let keys = fields.map { $0.key as CNKeyDescriptor } + [CNContactFormatter.descriptorForRequiredKeys(for: .fullName)]
-            let contact = try CNContactStore().unifiedContact(withIdentifier: identifier, keysToFetch: keys)
+            let contact = try contactStore.unifiedContact(withIdentifier: identifier, keysToFetch: keys)
             // A changed linked-contact identity cannot be treated as the original logical record.
             return contact.identifier == identifier ? contact : nil
         } catch let error as NSError where error.domain == CNErrorDomain && error.code == CNError.Code.recordDoesNotExist.rawValue {
@@ -237,6 +266,6 @@ struct SystemContactVersionSource: ContactVersionSource {
     func save(_ contact: CNMutableContact) throws {
         let request = CNSaveRequest()
         request.update(contact)
-        try CNContactStore().execute(request)
+        try contactStore.execute(request)
     }
 }

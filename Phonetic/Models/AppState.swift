@@ -30,6 +30,7 @@ final class AppState: ObservableObject {
     @Published var cleanAlertMessage: String = ""
 
     @Published var showProcessingError = false
+    @Published var processingErrorTitle = String(localized: "Unable to Update Contacts")
     @Published var processingErrorMessage = ""
 
     @Published var showAbortAlert: Bool = false
@@ -273,6 +274,7 @@ final class AppState: ObservableObject {
         let text = outcome.status
         lastOutcome = outcome
         if case .failed(let error) = outcome {
+            processingErrorTitle = outcome.status
             processingErrorMessage = error.localizedDescription
             showProcessingError = true
         }

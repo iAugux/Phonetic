@@ -1,3 +1,11 @@
-Thank you so much for using Phonetic. This release includes bug fixes and improvements.
+Phonetic Contacts has been rebuilt from the ground up with SwiftUI.
 
-If you are enjoying the app, please consider leaving a review or rating!
+What's New:
+• Brand-new SwiftUI interface with improved Dynamic Type, VoiceOver, and dark appearance support
+• Version History: preview changes made by Phonetic and selectively restore earlier field values on-device
+• Enhanced polyphonic surname rules with Simplified/Traditional shared toggles and compound surname support
+• Support for iOS 18 limited contacts access and iOS 26 continued background processing progress
+• Resilient batch processing that skips contacts that cannot be updated and summarizes any skipped entries
+• Notes field support for quick search initials and clearing
+
+Requires iOS 17.0 or later. Your existing settings and whitelist are migrated automatically.

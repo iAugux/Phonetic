@@ -48,6 +48,7 @@ private final class BatchContactStore: CNContactStore, ContactVersionSource, @un
     struct State {
         var contacts: [CNContact]
         var writes = 0
+        var saveAttempts = 0
         var enumerations = 0
         var allowed = true
     }
@@ -56,16 +57,19 @@ private final class BatchContactStore: CNContactStore, ContactVersionSource, @un
     private let state: OSAllocatedUnfairLock<State>
     let failWrite: Int?
     let failAfterWrite: Bool
+    let failWriteError: ContactVersionError
     let failEnumeration: Bool
     let gate: BatchGate?
     let pauseAfterWrite: Bool
     let pauseWriteNumber: Int
 
     init(contacts: [CNContact], failWrite: Int? = nil, failAfterWrite: Bool = false,
+         failWriteError: ContactVersionError = .saveFailed,
          failEnumeration: Bool = false, gate: BatchGate? = nil, pauseAfterWrite: Bool = false, pauseWriteNumber: Int = 1) {
         state = OSAllocatedUnfairLock(uncheckedState: State(contacts: contacts.map { $0.copy() as! CNContact }))
         self.failWrite = failWrite
         self.failAfterWrite = failAfterWrite
+        self.failWriteError = failWriteError
         self.failEnumeration = failEnumeration
         self.gate = gate
         self.pauseAfterWrite = pauseAfterWrite
@@ -95,20 +99,22 @@ private final class BatchContactStore: CNContactStore, ContactVersionSource, @un
     }
 
     func save(_ contact: CNMutableContact) throws {
-        let written = try state.withLockUnchecked { state in
-            if state.writes + 1 == failWrite, !failAfterWrite {
-                throw ContactVersionError.saveFailed
+        let (attempt, written) = try state.withLockUnchecked { state in
+            state.saveAttempts += 1
+            let attempt = state.saveAttempts
+            if attempt == failWrite, !failAfterWrite {
+                throw failWriteError
             }
             let index = try #require(state.contacts.firstIndex { $0.identifier == contact.identifier })
             state.contacts[index] = contact.copy() as! CNContact
             state.writes += 1
-            return state.writes
+            return (attempt, state.writes)
         }
         if written == pauseWriteNumber, pauseAfterWrite {
             gate?.wait()
         }
-        if written == failWrite, failAfterWrite {
-            throw ContactVersionError.saveFailed
+        if attempt == failWrite, failAfterWrite {
+            throw failWriteError
         }
     }
 
@@ -288,20 +294,53 @@ struct ContactBatchProcessingTests {
         #expect(f.source.writes == 2 && !f.engine.isProcessing)
     }
 
-    @Test("A write failure stops the batch and retains every actual change in failed history",
+    @Test("A per-contact write failure skips only that contact, summarizes it, and retains every actual change",
           arguments: [false, true], [false, true])
     static func partialSaveFailure(clearing: Bool, afterWrite: Bool) async throws {
-        let contacts = [contact(), contact(), contact()]
+        let contacts = [contact(family: "林", given: "沐晴"), contact(family: "周", given: "亦安"), contact(family: "顾", given: "星遥")]
         let f = try BatchFixture(contacts: contacts, failWrite: 2, failAfterWrite: afterWrite)
         defer { f.cleanup() }
-        #expect(await f.run(clearing: clearing) == .failed(.saveFailed))
-        let changed = afterWrite ? 2 : 1
+        let expectedSkippedName = ContactVersionSession.displayName(for: contacts[1])
+        #expect(await f.run(clearing: clearing) == .failed(.partialFailures(count: 1, names: [expectedSkippedName])))
+        let changed = afterWrite ? 3 : 2
         #expect(f.source.writes == changed && !f.engine.isProcessing)
         let version = try #require(try await f.history.versions().first)
         #expect(version.status == .failed && version.contactCount == changed)
         let preview = try await f.history.preview(targetOrdinal: 0)
-        #expect(Set(preview.entries.map { $0.change.contactID }) == Set(contacts.prefix(changed).map(\.identifier)))
-        #expect(try f.source.read(identifier: contacts[2].identifier, fields: [])?.phoneticGivenName == "Original given")
+        let expectedChangedIDs = afterWrite
+            ? Set(contacts.map(\.identifier))
+            : Set([contacts[0].identifier, contacts[2].identifier])
+        #expect(Set(preview.entries.map { $0.change.contactID }) == expectedChangedIDs)
+        let thirdExpected = clearing ? "" : "Xing Yao"
+        #expect(try f.source.read(identifier: contacts[2].identifier, fields: [])?.phoneticGivenName == thirdExpected)
+    }
+
+    @Test("A fatal history failure still stops the batch immediately without modifying later contacts")
+    static func fatalHistoryLimitStopsBatch() async throws {
+        let contacts = (0..<20).map { index in
+            let item = contact(family: "林", given: "沐晴\(index)")
+            item.note = String(repeating: "x", count: 3000)
+            return item
+        }
+        let f = try BatchFixture(contacts: contacts)
+        defer { f.cleanup() }
+        let limitedHistory = ContactVersionStore(root: f.root, source: f.source, byteLimit: 32_768)
+        let engine = PhoneticContacts(userDefaults: f.defaults, contactStore: f.source, versionStore: limitedHistory,
+                                      processingTask: ContactProcessingTask(client: nil))
+        f.defaults.set(true, forKey: kCleanNotesKey)
+        #expect(await engine.cleanMandarinLatinPhonetic { _, _ in } == .failed(.storageLimitReached))
+        #expect(f.source.writes > 0 && f.source.writes < contacts.count && !engine.isProcessing)
+        #expect(try f.source.read(identifier: contacts.last!.identifier, fields: [])?.note == String(repeating: "x", count: 3000))
+    }
+
+    @Test("Partial failure error summary caps displayed names and reports remaining count")
+    static func partialFailureSummaryFormatting() {
+        let names = ["A", "B", "C", "D", "E", "F", "G"]
+        let capped = ContactVersionError.partialFailures(count: 7, names: Array(names.prefix(5))).localizedDescription
+        #expect(capped.contains("7") && capped.contains("A") && capped.contains("E") && !capped.contains("F") && capped.contains("2"))
+        let exact = ContactVersionError.partialFailures(count: 2, names: ["A", "B"]).localizedDescription
+        #expect(exact.contains("2") && exact.contains("A") && exact.contains("B"))
+        #expect(ContactOperationOutcome.failed(.partialFailures(count: 1, names: ["A"])).status == String(localized: "Partially Completed"))
     }
 
     @Test("An enumeration failure preserves partial history and releases the operation",
@@ -571,15 +610,15 @@ struct ContactBatchProcessingTests {
         #expect(f.source.writes == 0)
     }
 
-    @Test("Large partial failures flush the last actual progress before completion")
+    @Test("Large partial enumeration failures flush the last actual progress before completion")
     static func largePartialFailureProgress() async throws {
         let contacts = [contact(), contact(), contact()] + (0..<98).map { _ in CNMutableContact() }
-        let f = try BatchFixture(contacts: contacts, failWrite: 3)
+        let f = try BatchFixture(contacts: contacts, failEnumeration: true)
         defer { f.cleanup() }
         var updates: [Double] = []
         #expect(await f.run(clearing: false) { _, percentage in updates.append(percentage) } == .failed(.saveFailed))
-        #expect(updates.last == 2.0 / 101 * 100)
-        #expect(f.source.writes == 2)
+        #expect(updates.last == 1.0 / 101 * 100)
+        #expect(f.source.writes == 1)
     }
 
     @Test("Company conversion reports its result and trailing empty contacts keep it visible")
@@ -610,15 +649,30 @@ struct ContactBatchProcessingTests {
         #expect(f.source.writes == 0)
     }
 
-    @Test("A partial batch failure keeps actual foreground progress instead of forcing 100 percent")
+    @Test("A partial batch enumeration failure keeps actual foreground progress instead of forcing 100 percent")
     static func partialFailureProgress() async throws {
-        let f = try BatchFixture(contacts: [contact(), contact(), contact(), contact()], failWrite: 2)
+        let f = try BatchFixture(contacts: [contact(), contact(), contact(), contact()], failEnumeration: true)
         defer { f.cleanup() }
         let state = AppState(contactProvider: { f.engine }, requestAccess: { true }, announce: { _ in }, waitForCompletion: {})
         state.execute()
         try await waitUntil { state.lastOutcome != nil && !state.isProcessing }
         #expect(state.lastOutcome == .failed(.saveFailed) && state.percentage == 25)
         #expect(f.source.writes == 1)
+    }
+
+    @Test("Skipped per-contact failures still complete remaining contacts and surface a partial summary in AppState")
+    static func skippedContactProgressInAppState() async throws {
+        let skipped = contact(family: "周", given: "亦安")
+        let f = try BatchFixture(contacts: [contact(), skipped, contact(), contact()], failWrite: 2)
+        defer { f.cleanup() }
+        let state = AppState(contactProvider: { f.engine }, requestAccess: { true }, announce: { _ in }, waitForCompletion: {})
+        state.execute()
+        try await waitUntil { state.lastOutcome != nil && !state.isProcessing }
+        let expectedError = ContactVersionError.partialFailures(count: 1, names: [ContactVersionSession.displayName(for: skipped)])
+        #expect(state.lastOutcome == .failed(expectedError) && state.percentage == 100)
+        #expect(state.showProcessingError && state.processingErrorTitle == String(localized: "Partially Completed"))
+        #expect(state.processingErrorMessage == expectedError.localizedDescription)
+        #expect(f.source.writes == 3)
     }
 
     @Test("Editor saves use the injected history and release the engine for subsequent batches")

@@ -296,6 +296,8 @@ final class PhoneticContacts: @unchecked Sendable {
     private func executeContacts(count: Int, session: ContactVersionSession, continuation: AsyncStream<ProcessingEvent>.Continuation) -> ContactOperationOutcome {
         var outcome = ContactOperationOutcome.completed
         var index = 1
+        var failedCount = 0
+        var failedNames: [String] = []
         let whitelists = ContactWhitelist.load(from: userDefaults)
         do { try self.contactStore.enumerateContacts(with: CNContactFetchRequest(keysToFetch: self.keysToFetch as [CNKeyDescriptor]), usingBlock: { contact, stop in
             guard !Task.isCancelled, self.processing.withLock({ $0 }) else {
@@ -331,9 +333,17 @@ final class PhoneticContacts: @unchecked Sendable {
                     }
 
                     self.addPhoneticNameForQuickSearchIfNeeded(mutableContact, familyBrief: phoneticFamilyBrief, givenBrief: phoneticGivenBrief)
-                    do { try session.save(original: contact, modified: mutableContact) } catch { outcome = .failed((error as? ContactVersionError) ?? .saveFailed); stop.pointee = true; return }
-                    let result = phoneticFamilyResult + " " + phoneticGivenResult
-                    continuation.yield(.result(result))
+                    switch self.saveBatchContact(original: contact, modified: mutableContact, session: session, failedCount: &failedCount, failedNames: &failedNames) {
+                    case .saved:
+                        let result = phoneticFamilyResult + " " + phoneticGivenResult
+                        continuation.yield(.result(result))
+                    case .skipped:
+                        break
+                    case .fatal(let error):
+                        outcome = .failed(error)
+                        stop.pointee = true
+                        return
+                    }
 
                 } else if self.massageCompanyKey, !contact.organizationName.isEmpty, mutableContact.isKeyAvailable(CNContactOrganizationNameKey), let company = mutableContact.value(forKey: CNContactOrganizationNameKey) as? String {
                     mutableContact.setValue(company, forKey: CNContactGivenNameKey)
@@ -342,20 +352,33 @@ final class PhoneticContacts: @unchecked Sendable {
                             mutableContact.setValue(phoneticCompany.value, forKey: CNContactPhoneticGivenNameKey)
                         }
                         self.addPhoneticNameForQuickSearchIfNeeded(mutableContact, givenBrief: phoneticCompany.brief)
-                        do { try session.save(original: contact, modified: mutableContact) } catch { outcome = .failed((error as? ContactVersionError) ?? .saveFailed); stop.pointee = true; return }
-                        continuation.yield(.result(phoneticCompany.value))
+                        switch self.saveBatchContact(original: contact, modified: mutableContact, session: session, failedCount: &failedCount, failedNames: &failedNames) {
+                        case .saved:
+                            continuation.yield(.result(phoneticCompany.value))
+                        case .skipped:
+                            break
+                        case .fatal(let error):
+                            outcome = .failed(error)
+                            stop.pointee = true
+                            return
+                        }
                     }
                 }
             }
             continuation.yield(.visited(checked: index, total: count))
             index += 1
         }) } catch { outcome = .failed(.saveFailed) }
+        if outcome == .completed, failedCount > 0 {
+            return .failed(.partialFailures(count: failedCount, names: failedNames))
+        }
         return outcome
     }
 
     private func cleanContacts(count: Int, session: ContactVersionSession, continuation: AsyncStream<ProcessingEvent>.Continuation) -> ContactOperationOutcome {
         var outcome = ContactOperationOutcome.completed
         var index = 1
+        var failedCount = 0
+        var failedNames: [String] = []
         let whitelists = ContactWhitelist.load(from: userDefaults)
         do { try self.contactStore.enumerateContacts(with: CNContactFetchRequest(keysToFetch: self.keysToFetch as [CNKeyDescriptor]), usingBlock: { contact, stop in
             guard !Task.isCancelled, self.processing.withLock({ $0 }) else {
@@ -376,12 +399,43 @@ final class PhoneticContacts: @unchecked Sendable {
                     mutableContact.setValue("", forKey: CNContactPhoneticGivenNameKey)
                 }
                 self.removePhoneticKeysIfNeeded(mutableContact)
-                do { try session.save(original: contact, modified: mutableContact) } catch { outcome = .failed((error as? ContactVersionError) ?? .saveFailed); stop.pointee = true; return }
+                if case .fatal(let error) = self.saveBatchContact(original: contact, modified: mutableContact, session: session, failedCount: &failedCount, failedNames: &failedNames) {
+                    outcome = .failed(error)
+                    stop.pointee = true
+                    return
+                }
             }
             continuation.yield(.visited(checked: index, total: count))
             index += 1
         }) } catch { outcome = .failed(.saveFailed) }
+        if outcome == .completed, failedCount > 0 {
+            return .failed(.partialFailures(count: failedCount, names: failedNames))
+        }
         return outcome
+    }
+
+    private enum BatchSaveResult {
+        case saved
+        case skipped
+        case fatal(ContactVersionError)
+    }
+
+    private func saveBatchContact(original: CNContact, modified: CNContact, session: ContactVersionSession,
+                                  failedCount: inout Int, failedNames: inout [String]) -> BatchSaveResult {
+        do {
+            try session.save(original: original, modified: modified)
+            return .saved
+        } catch {
+            let versionError = (error as? ContactVersionError) ?? .saveFailed
+            if versionError.isSkippableBatchFailure {
+                failedCount += 1
+                if failedNames.count < ContactVersionError.maxReportedFailedNames {
+                    failedNames.append(ContactVersionSession.displayName(for: original))
+                }
+                return .skipped
+            }
+            return .fatal(versionError)
+        }
     }
 
     var getContactsTotalCount: Int {
