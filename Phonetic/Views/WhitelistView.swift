@@ -68,14 +68,22 @@ struct WhitelistView: View {
             if isLoading {
                 DelayedProgressView("Loading Contacts")
             } else if accessDenied {
-                ContentUnavailableView {
-                    Label("Contacts Access Needed", systemImage: "person.crop.circle.badge.exclamationmark")
-                } description: {
-                    Text("Allow contacts access in Settings to view and manage your whitelist.")
-                } actions: {
-                    Button("Open Settings") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) {
-                            openURL(url)
+                if WhitelistAccessPresentation.isRestricted(authorizationStatus) {
+                    ContentUnavailableView {
+                        Label("Contacts Access Restricted", systemImage: "person.crop.circle.badge.exclamationmark")
+                    } description: {
+                        Text("Phonetic cannot access your contacts because access is restricted on this device, such as by Screen Time or device management.")
+                    }
+                } else {
+                    ContentUnavailableView {
+                        Label("Contacts Access Needed", systemImage: "person.crop.circle.badge.exclamationmark")
+                    } description: {
+                        Text("Allow contacts access in Settings to view and manage your whitelist.")
+                    } actions: {
+                        Button("Open Settings") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                openURL(url)
+                            }
                         }
                     }
                 }
@@ -162,7 +170,7 @@ struct WhitelistView: View {
                             Text("""
                                 Phonetic skips whitelisted contacts when adding pinyin or clearing fields.
 
-                                Tap a star to add or remove a contact from the whitelist. Tap a contact to edit its fields manually.
+                                Tap a star to add or remove a contact from the whitelist. Switch to Whitelist and tap a contact to edit its fields manually.
                                 """)
                                 .multilineTextAlignment(.leading)
                                 .padding()
@@ -411,6 +419,10 @@ enum WhitelistAccessPresentation {
             return status == .limited
         }
         return false
+    }
+
+    static func isRestricted(_ status: CNAuthorizationStatus) -> Bool {
+        status == .restricted
     }
 
     static func showLimitedEmptyState(status: CNAuthorizationStatus, visibleCount: Int) -> Bool {

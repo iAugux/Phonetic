@@ -101,8 +101,12 @@ final class ContactVersionSession: Sendable {
         try save(edit.changes, expected: edit.expected)
     }
 
+    static func displayName(for contact: CNContact) -> String {
+        historyContactName(contact) ?? String(localized: "Unnamed Contact")
+    }
+
     static func edit(original: CNContact, modified: CNContact) throws -> ContactVersionEdit {
-        let displayName = historyContactName(original) ?? String(localized: "Unnamed Contact")
+        let displayName = Self.displayName(for: original)
         let changes = try ContactVersionField.allCases.compactMap { field -> ContactVersionChange? in
             guard original.isKeyAvailable(field.key), modified.isKeyAvailable(field.key) else { return nil }
             let before = try ContactVersionValue.read(field, from: original)

@@ -4,11 +4,5 @@
 <dict>
 	<key>com.apple.developer.contacts.notes</key>
 	<true/>
-	<key>com.apple.security.app-sandbox</key>
-	<true/>
-	<key>com.apple.security.network.client</key>
-	<false/>
-	<key>com.apple.security.personal-information.addressbook</key>
-	<true/>
 </dict>
 </plist>

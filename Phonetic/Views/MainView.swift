@@ -110,7 +110,7 @@ struct MainView: View {
             WalkthroughView()
         }
         // Alerts
-        .alert("Unable to Update Contacts", isPresented: $appState.showProcessingError) {
+        .alert(appState.processingErrorTitle, isPresented: $appState.showProcessingError) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(appState.processingErrorMessage)

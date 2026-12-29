@@ -23,16 +23,6 @@
 			</array>
 		</dict>
 	</array>
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-		<string>tweetbot</string>
-		<string>twitter</string>
-		<string>moke</string>
-		<string>com.weico.weicopro4</string>
-		<string>weico3</string>
-		<string>sinaweibo</string>
-		<string>trello</string>
-	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
