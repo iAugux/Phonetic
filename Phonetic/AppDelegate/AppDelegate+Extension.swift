@@ -30,7 +30,7 @@ extension AppDelegate {
     private func showRestrictedContactsAccessMessage() {
         let alertViewController = UIAlertController(
             title: String(localized: "Contacts Access Restricted"),
-            message: String(localized: "Contacts access is restricted on this device, such as by Screen Time or device management settings."),
+            message: String(localized: "Phonetic cannot access your contacts because access is restricted on this device, such as by Screen Time or device management."),
             preferredStyle: .alert
         )
         alertViewController.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel))
