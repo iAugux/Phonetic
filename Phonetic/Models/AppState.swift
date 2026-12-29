@@ -38,6 +38,7 @@ final class AppState: ObservableObject {
     @Published var showWalkthrough: Bool = false
 
     @Published var showSettings: Bool = false
+    @Published var showPolyphonic: Bool = false
     @Published var showAdditionalSettings: Bool = false
 
     private var completionTask: Task<Void, Never>?
@@ -254,12 +255,19 @@ final class AppState: ObservableObject {
     }
 
     private func dismissModals(completion: @escaping @MainActor () -> Void) {
-        showSettings = false
-        showAdditionalSettings = false
-        showWalkthrough = false
-        showChooseQuickSearchAlert = false
-        showCleanAlert = false
-        showAbortAlert = false
+        // Disable SwiftUI dismissal animations so Liquid Glass popovers do not start a zoom-morph
+        // transition while UIKit synchronously dismisses the presented controller.
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            showSettings = false
+            showPolyphonic = false
+            showAdditionalSettings = false
+            showWalkthrough = false
+            showChooseQuickSearchAlert = false
+            showCleanAlert = false
+            showAbortAlert = false
+        }
 
         dismissPresentedModals(completion)
     }

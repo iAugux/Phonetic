@@ -7,6 +7,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
     private var savedShortcutItem: UIApplicationShortcutItem?
+    private var savedShortcutCompletion: ((Bool) -> Void)?
     private var savedURL: URL?
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
@@ -23,9 +24,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneDidBecomeActive(_ scene: UIScene) {
         if let shortcutItem = savedShortcutItem {
+            let completion = savedShortcutCompletion
             savedShortcutItem = nil
+            savedShortcutCompletion = nil
             Task { @MainActor [weak self] in
-                self?.handleShortcutItem(shortcutItem)
+                guard let self else {
+                    completion?(false)
+                    return
+                }
+                self.handleShortcutItem(shortcutItem, completionHandler: completion)
             }
         } else if let url = savedURL {
             savedURL = nil
@@ -35,15 +42,43 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     }
 
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        clearPendingExternalActions()
+    }
+
+    func sceneDidDisconnect(_ scene: UIScene) {
+        clearPendingExternalActions()
+    }
+
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         savedURL = nil
         guard let url = URLContexts.first?.url else { return }
+        // Defer modal transitions until the scene is active; morphing popovers/sheets while
+        // still transitioning from background can assert inside UIKit's morph snapshotter.
+        guard scene.activationState == .foregroundActive else {
+            savedURL = url
+            return
+        }
         _ = handleOpenURL(url)
     }
 
     func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
+        savedShortcutCompletion?(false)
+        savedShortcutCompletion = nil
         savedShortcutItem = nil
+        guard windowScene.activationState == .foregroundActive else {
+            savedShortcutItem = shortcutItem
+            savedShortcutCompletion = completionHandler
+            return
+        }
         handleShortcutItem(shortcutItem, completionHandler: completionHandler)
+    }
+
+    private func clearPendingExternalActions() {
+        savedShortcutCompletion?(false)
+        savedShortcutCompletion = nil
+        savedShortcutItem = nil
+        savedURL = nil
     }
 
     private func handleShortcutItem(_ shortcutItem: UIApplicationShortcutItem, completionHandler: ((Bool) -> Void)? = nil) {
