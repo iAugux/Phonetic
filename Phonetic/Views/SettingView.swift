@@ -26,12 +26,15 @@ struct SettingView: View {
             // stacking sheets on top of a Liquid Glass popover presentation.
             guard let destination = pendingSheet else { return }
             pendingSheet = nil
-            guard !appState.isProcessing, !appState.showCleanAlert else { return }
-            switch destination {
-            case .polyphonic:
-                appState.showPolyphonic = true
-            case .additionalSettings:
-                appState.showAdditionalSettings = true
+            let appState = appState
+            Task { @MainActor in
+                guard !appState.isProcessing, !appState.showCleanAlert else { return }
+                switch destination {
+                case .polyphonic:
+                    appState.showPolyphonic = true
+                case .additionalSettings:
+                    appState.showAdditionalSettings = true
+                }
             }
         }
     }
@@ -99,7 +102,12 @@ struct SettingView: View {
 
     private func presentSheet(_ sheet: PendingSheet) {
         pendingSheet = sheet
-        appState.showSettings = false
+        // Dismiss the popover without waiting for the Liquid Glass spring settle so the sheet opens immediately.
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            appState.showSettings = false
+        }
     }
 
     private func explanatoryNote(_ title: LocalizedStringKey, example: LocalizedStringKey) -> some View {
