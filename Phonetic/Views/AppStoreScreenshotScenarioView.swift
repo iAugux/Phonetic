@@ -21,7 +21,6 @@ struct AppStoreScreenshotScenarioView: View {
                 scenario
             }
         }
-        .background(AppColor.pageBackground.ignoresSafeArea())
         .accessibilityIdentifier("app-store-screen-\(screen.rawValue)")
         .task(id: appState.screenshotFixturesReady) {
             guard appState.screenshotFixturesReady, screen == .edit else { return }

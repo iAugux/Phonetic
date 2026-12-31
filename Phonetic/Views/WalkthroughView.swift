@@ -570,6 +570,8 @@ struct WalkthroughView: View {
                         .contentTransition(.opacity)
                     if isRequestingPermission {
                         ProgressView()
+                            .controlSize(.regular)
+                            .frame(width: 20, height: 20)
                             .tint(AppColor.onAccent)
                     } else if !dynamicTypeSize.isAccessibilitySize {
                         Image(systemName: currentPage == .ready ? "checkmark" : "arrow.right")

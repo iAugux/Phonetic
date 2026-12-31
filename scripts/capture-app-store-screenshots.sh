@@ -17,13 +17,16 @@ device_label="${SCREENSHOT_DEVICE_LABEL:-simulator}"
 bundle_identifier="com.iAugus.Phonetic"
 app_path="${APP_PATH:-$derived_data_path/Build/Products/Debug-iphonesimulator/Phonetic.app}"
 
+default_display=""
+allow_rotated_dimensions=0
 case "$device_label" in
   iphone-17-pro) expected_width=1206; expected_height=2622 ;;
   ipad-13-inch) expected_width=2064; expected_height=2752 ;;
-  duo-outer) expected_width=1398; expected_height=2034 ;;
-  duo-inner) expected_width=2853; expected_height=2007 ;;
+  duo-outer) expected_width=1398; expected_height=2034; default_display="primary" ;;
+  duo-inner) expected_width=2853; expected_height=2007; default_display="primary-1"; allow_rotated_dimensions=1 ;;
   *) echo "Unsupported SCREENSHOT_DEVICE_LABEL: $device_label" >&2; exit 2 ;;
 esac
+screenshot_display="${SCREENSHOT_DISPLAY:-$default_display}"
 
 if [ -z "${APP_PATH:-}" ]; then
   xcodebuild \
@@ -63,17 +66,17 @@ for screen in home contacts search edit polyphonic whitelist; do
     -app-store-screenshots "--app-store-screen=$screen"
   sleep "${SCREENSHOT_WAIT_SECONDS:-4}"
   screenshot_path="$output_directory/$(printf '%02d' "$index")-$screen-$device_label.png"
-  if [ -n "${SCREENSHOT_DISPLAY:-}" ]; then
-    xcrun simctl io "$SIMULATOR_UDID" screenshot --display "$SCREENSHOT_DISPLAY" --mask ignored "$screenshot_path"
+  if [ -n "$screenshot_display" ]; then
+    xcrun simctl io "$SIMULATOR_UDID" screenshot --display "$screenshot_display" --mask ignored "$screenshot_path"
   else
     xcrun simctl io "$SIMULATOR_UDID" screenshot --mask ignored "$screenshot_path"
   fi
-  python3 - "$screenshot_path" "$expected_width" "$expected_height" <<'PY'
+  python3 - "$screenshot_path" "$expected_width" "$expected_height" "$allow_rotated_dimensions" <<'PY'
 import struct
 import sys
 from PIL import Image
 
-path, expected_width, expected_height = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+path, expected_width, expected_height, allow_rotated = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4] == "1"
 with Image.open(path) as screenshot:
     if "A" in screenshot.getbands() and screenshot.getchannel("A").getextrema() != (255, 255):
         raise SystemExit("Screenshot contains transparent pixels")
@@ -87,8 +90,12 @@ width, height = struct.unpack(">II", header[16:24])
 color_type = header[25]
 has_alpha = color_type in (4, 6)
 print(f"{path}: {width}x{height}, alpha={has_alpha}")
-if (width, height) != (expected_width, expected_height):
-    raise SystemExit(f"Expected {expected_width}x{expected_height} pixels")
+valid_dimensions = {(expected_width, expected_height)}
+if allow_rotated:
+    valid_dimensions.add((expected_height, expected_width))
+if (width, height) not in valid_dimensions:
+    expected_desc = " or ".join(f"{w}x{h}" for w, h in sorted(valid_dimensions))
+    raise SystemExit(f"Expected {expected_desc} pixels")
 if has_alpha:
     raise SystemExit("App Store screenshots must not include an alpha channel")
 PY
