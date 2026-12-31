@@ -1,11 +1,10 @@
-Phonetic Contacts has been rebuilt from the ground up with SwiftUI.
+Ten years of Phonetic Contacts! To celebrate a decade of helping you organize your Chinese contacts, the app has been redesigned from the ground up to be cleaner, faster, and safer.
 
-What's New:
-• Brand-new SwiftUI interface with improved Dynamic Type, VoiceOver, and dark appearance support
-• Version History: preview changes made by Phonetic and selectively restore earlier field values on-device
-• Enhanced polyphonic surname rules with Simplified/Traditional shared toggles and compound surname support
-• Support for iOS 18 limited contacts access and iOS 26 continued background processing progress
-• Resilient batch processing that skips contacts that cannot be updated and summarizes any skipped entries
-• Notes field support for quick search initials and clearing
+• Brand-new design: A refreshed interface with improved iPad layouts, Dynamic Type, and VoiceOver accessibility.
+• Version History: Preview contact fields changed by Phonetic and selectively restore earlier values anytime on your device.
+• Better polyphonic surnames: More accurate surname readings, improved compound surname handling, and shared Simplified and Traditional Chinese toggles.
+• More reliable updates: If an individual contact can't be updated, Phonetic now skips it, completes the rest of your contacts, and summarizes any skipped entries.
+• Smarter contacts access & progress: Supports sharing only selected contacts, smoother updates for large contact lists, and live system background progress on supported devices.
+• Improved Whitelist & editing: Faster search across names, companies, nicknames, emails, and phone numbers, with clearer manual editing.
 
-Requires iOS 17.0 or later. Your existing settings and whitelist are migrated automatically.
+Thank you for 10 years of support—if you enjoy the new Phonetic Contacts, please consider leaving a review!
