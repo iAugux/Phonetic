@@ -11,7 +11,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		FB0000000000000000000001 /* Phonetic app proxy */ = {isa = PBXContainerItemProxy; containerPortal = B18000662C1AA54900511E3A; proxyType = 1; remoteGlobalIDString = B180006D2C1AA54900511E3A; remoteInfo = Phonetic; };
+		FB0000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B18000662C1AA54900511E3A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B180006D2C1AA54900511E3A;
+			remoteInfo = Phonetic;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
@@ -43,7 +49,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		FB0000000000000000000004 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		FB0000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -94,14 +106,23 @@
 		};
 		FB0000000000000000000005 /* PhoneticTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = FB0000000000000000000009;
-			buildPhases = (FB0000000000000000000006, FB0000000000000000000004, FB0000000000000000000007, );
-			buildRules = ();
-			dependencies = (FB0000000000000000000008, );
-			fileSystemSynchronizedGroups = (FB0000000000000000000003, );
+			buildConfigurationList = FB0000000000000000000009 /* Build configuration list for PBXNativeTarget "PhoneticTests" */;
+			buildPhases = (
+				FB0000000000000000000006 /* Sources */,
+				FB0000000000000000000004 /* Frameworks */,
+				FB0000000000000000000007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				FB0000000000000000000008 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				FB0000000000000000000003 /* Tests */,
+			);
 			name = PhoneticTests;
 			productName = PhoneticTests;
-			productReference = FB0000000000000000000002;
+			productReference = FB0000000000000000000002 /* PhoneticTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
@@ -114,12 +135,12 @@
 				LastSwiftUpdateCheck = 1540;
 				LastUpgradeCheck = 2710;
 				TargetAttributes = {
+					B180006D2C1AA54900511E3A = {
+						CreatedOnToolsVersion = 15.4;
+					};
 					FB0000000000000000000005 = {
 						CreatedOnToolsVersion = 27.1;
 						TestTargetID = B180006D2C1AA54900511E3A;
-					};
-					B180006D2C1AA54900511E3A = {
-						CreatedOnToolsVersion = 15.4;
 					};
 				};
 			};
@@ -155,7 +176,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		FB0000000000000000000007 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		FB0000000000000000000007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
@@ -184,11 +211,21 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		FB0000000000000000000006 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		FB0000000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		FB0000000000000000000008 /* Phonetic app dependency */ = {isa = PBXTargetDependency; target = B180006D2C1AA54900511E3A; targetProxy = FB0000000000000000000001; };
+		FB0000000000000000000008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B180006D2C1AA54900511E3A /* Phonetic */;
+			targetProxy = FB0000000000000000000001 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -250,7 +287,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 26.11.15;
+				MARKETING_VERSION = 27.1.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -315,7 +352,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 26.11.15;
+				MARKETING_VERSION = 27.1.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
@@ -393,7 +430,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks", );
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.iAugus.PhoneticTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -412,7 +453,11 @@
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks", );
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.iAugus.PhoneticTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -444,7 +489,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		FB0000000000000000000009 /* PhoneticTests configurations */ = {isa = XCConfigurationList; buildConfigurations = (FB000000000000000000000A, FB000000000000000000000B, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		FB0000000000000000000009 /* Build configuration list for PBXNativeTarget "PhoneticTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FB000000000000000000000A /* Debug */,
+				FB000000000000000000000B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 	};
 	rootObject = B18000662C1AA54900511E3A /* Project object */;
